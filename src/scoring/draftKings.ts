@@ -1,0 +1,112 @@
+import type { FantasyTeam, Player, Tournament } from '../data/types';
+
+export interface PlayerScoreBreakdown {
+  playerId: string;
+  playerName: string;
+  total: number;
+  holePoints: number;
+  placementPoints: number;
+  streakBonus: number;
+  bogeyFreeBonus: number;
+  allRoundsUnder70Bonus: number;
+  holeInOneBonus: number;
+}
+
+const holePoints = (par: number, strokes?: number): number => {
+  if (!Number.isFinite(strokes)) return 0;
+  const scoreToPar = (strokes as number) - par;
+  if (scoreToPar <= -3) return 13;
+  if (scoreToPar === -2) return 8;
+  if (scoreToPar === -1) return 3;
+  if (scoreToPar === 0) return 0.5;
+  if (scoreToPar === 1) return -0.5;
+  return -1;
+};
+
+export const getPlacementPoints = (position?: number): number => {
+  if (!position || position < 1) return 0;
+  if (position === 1) return 30;
+  if (position === 2) return 20;
+  if (position === 3) return 18;
+  if (position === 4) return 16;
+  if (position === 5) return 14;
+  if (position === 6) return 12;
+  if (position === 7) return 10;
+  if (position === 8) return 9;
+  if (position === 9) return 8;
+  if (position === 10) return 7;
+  if (position <= 15) return 6;
+  if (position <= 20) return 5;
+  if (position <= 25) return 4;
+  if (position <= 30) return 3;
+  if (position <= 40) return 2;
+  if (position <= 50) return 1;
+  return 0;
+};
+
+const isBirdieOrBetter = (par: number, strokes?: number): boolean =>
+  Number.isFinite(strokes) && (strokes as number) - par <= -1;
+
+const countThreeBirdieStreaks = (player: Player): number =>
+  player.rounds.reduce((bonusCount, round) => {
+    let run = 0;
+    let roundBonus = 0;
+
+    round.holes.forEach((hole) => {
+      if (isBirdieOrBetter(hole.par, hole.strokes)) {
+        run += 1;
+        if (run === 3) {
+          roundBonus += 1;
+        }
+      } else {
+        run = 0;
+      }
+    });
+
+    return bonusCount + roundBonus;
+  }, 0);
+
+const isBogeyFreeRound = (player: Player): number =>
+  player.rounds.filter(
+    (round) =>
+      round.holes.length === 18 &&
+      round.holes.every((hole) => Number.isFinite(hole.strokes) && (hole.strokes as number) <= hole.par),
+  ).length;
+
+const hasAllFourRoundsUnder70 = (player: Player): boolean =>
+  player.rounds.length >= 4 &&
+  player.rounds.slice(0, 4).every((round) => Number.isFinite(round.totalStrokes) && (round.totalStrokes as number) < 70);
+
+export const scorePlayerDraftKings = (player: Player): PlayerScoreBreakdown => {
+  const scoredHoles = player.rounds.flatMap((round) => round.holes);
+  const holeScore = scoredHoles.reduce((total, hole) => total + holePoints(hole.par, hole.strokes), 0);
+  const placementPoints = player.status === 'withdrawn' ? 0 : getPlacementPoints(player.position);
+  const streakBonus = countThreeBirdieStreaks(player) * 3;
+  const bogeyFreeBonus = isBogeyFreeRound(player) * 3;
+  const allRoundsUnder70Bonus = hasAllFourRoundsUnder70(player) ? 5 : 0;
+  const holeInOneBonus = scoredHoles.filter((hole) => hole.isHoleInOne).length * 5;
+  const total = holeScore + placementPoints + streakBonus + bogeyFreeBonus + allRoundsUnder70Bonus + holeInOneBonus;
+
+  return {
+    playerId: player.id,
+    playerName: player.name,
+    total,
+    holePoints: holeScore,
+    placementPoints,
+    streakBonus,
+    bogeyFreeBonus,
+    allRoundsUnder70Bonus,
+    holeInOneBonus,
+  };
+};
+
+export const scoreTeamDraftKings = (team: FantasyTeam, tournament: Tournament): PlayerScoreBreakdown[] => {
+  const playersById = new Map(tournament.players.map((player) => [player.id, player]));
+  return team.golferIds
+    .map((playerId) => playersById.get(playerId))
+    .filter((player): player is Player => Boolean(player))
+    .map(scorePlayerDraftKings);
+};
+
+export const getTeamTotalDraftKings = (team: FantasyTeam, tournament: Tournament): number =>
+  scoreTeamDraftKings(team, tournament).reduce((total, player) => total + player.total, 0);

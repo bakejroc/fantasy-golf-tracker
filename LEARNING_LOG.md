@@ -10,6 +10,15 @@
 - Updated the leaderboard and team cards so unmatched players are visible and score zero instead of disappearing.
 - Added fixture-backed tests for ESPN normalization and player matching.
 
+## Phase 3 Changes
+
+- Added browser-side `.xlsx` upload for weekly DraftKings lineup workbooks.
+- Added a pure lineup import parser that turns worksheet rows into preview rows and valid lineups.
+- Added an import preview before saving anything to LocalStorage.
+- Added append and replace import actions.
+- Stored imported golfer names in the existing `FantasyTeam.golferIds` field so the existing matching system can resolve them against Mock or ESPN Live data.
+- Added tests for valid rows, skipped header rows, empty rows, malformed rows, team conversion, and imported-name matching.
+
 ## Beginner Concepts
 
 ### Adapter Pattern
@@ -35,6 +44,14 @@ Fantasy teams are stored in LocalStorage as player IDs. Live ESPN rows may use d
 ### Fixtures
 
 A fixture is saved sample API data used in tests. It lets us test ESPN parsing without depending on the live ESPN endpoint during every test run.
+
+### Preview Before Save
+
+The upload flow previews parsed spreadsheet rows before changing LocalStorage. This is safer for users because malformed rows can be spotted before replacing the current slate.
+
+### Lazy Loading
+
+The `xlsx` parser is loaded only when a user uploads a workbook. This keeps the main app bundle smaller and avoids making every visitor download spreadsheet parsing code immediately.
 
 ## Commands To Run
 

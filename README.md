@@ -13,6 +13,7 @@ Phase 2 of a Vite, React, TypeScript, Tailwind, Vitest, LocalStorage, ESPN data,
 - Switch between Mock mode and ESPN Live mode.
 - Match stored fantasy roster IDs to live leaderboard players by ID, ESPN source ID, normalized name, or alias fallback.
 - Show unmatched fantasy players instead of silently dropping them from team totals.
+- Upload a weekly DraftKings `.xlsx` lineup workbook, preview parsed lineups, and import them as fantasy teams.
 
 ## Run Locally
 
@@ -72,6 +73,25 @@ Use the **Data source** panel in the app:
 - **ESPN Live**: current ESPN PGA leaderboard data, normalized into the same internal shape.
 
 If ESPN is down, blocked, or returns an unexpected shape, the error appears in the Data Status panel.
+
+## Weekly Lineup Upload
+
+Use the **Upload weekly lineups** panel to choose a DraftKings `.xlsx` workbook.
+
+The importer reads the first worksheet only and expects one lineup per row:
+
+```text
+Golfer 1 | Golfer 2 | Golfer 3 | Golfer 4 | Golfer 5 | Golfer 6
+```
+
+Before saving, the app shows a preview with:
+
+- generated lineup name
+- original spreadsheet row number
+- six golfers
+- row warnings
+
+Use **Import lineups** to append imported teams to the current slate, or **Replace current slate** to replace all current teams. Imported golfer names are stored as roster IDs and resolved through the existing player matching system, so ESPN Live and unmatched-player warnings keep working.
 
 ## Netlify Functions
 

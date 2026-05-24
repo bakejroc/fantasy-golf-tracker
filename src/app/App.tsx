@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DataStatusPanel } from '../components/DataStatusPanel';
 import { Leaderboard } from '../components/Leaderboard';
+import { LineupImportPanel } from '../components/LineupImportPanel';
 import { PlayerPicker } from '../components/PlayerPicker';
 import { TeamCards } from '../components/TeamCards';
 import { TeamForm } from '../components/TeamForm';
@@ -134,6 +135,15 @@ export default function App() {
     );
   };
 
+  const handleAppendImportedTeams = (importedTeams: FantasyTeam[]) => {
+    setTeams((currentTeams) => [...currentTeams, ...importedTeams]);
+  };
+
+  const handleReplaceImportedTeams = (importedTeams: FantasyTeam[]) => {
+    setTeams(importedTeams);
+    setEditingTeam(undefined);
+  };
+
   return (
     <main className="min-h-screen bg-[#f4f7f0] px-4 py-5 sm:px-6 lg:px-8">
       <div className="mx-auto grid max-w-7xl gap-5">
@@ -153,6 +163,8 @@ export default function App() {
               onUpdateTeam={handleUpdateTeam}
               onCancelEdit={() => setEditingTeam(undefined)}
             />
+
+            <LineupImportPanel onAppendTeams={handleAppendImportedTeams} onReplaceTeams={handleReplaceImportedTeams} />
 
             {tournament && <PlayerPicker teams={teams} players={tournament.players} onAddGolfer={handleAddGolfer} />}
 

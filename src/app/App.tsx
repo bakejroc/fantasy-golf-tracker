@@ -5,12 +5,19 @@ import { PlayerPicker } from '../components/PlayerPicker';
 import { TeamCards } from '../components/TeamCards';
 import { TeamForm } from '../components/TeamForm';
 import { TournamentHeader } from '../components/TournamentHeader';
+import { espnSource } from '../data/sources/espnSource';
 import { mockSource } from '../data/sources/mockSource';
-import type { FantasyTeam, Player, TeamSummary, Tournament } from '../data/types';
+import type { DataSourceName, FantasyTeam, Player, TeamSummary, Tournament, TournamentSource } from '../data/types';
 import { getTeamTotalDraftKings } from '../scoring/draftKings';
 import { createTeam, loadTeams, resetTeams, saveTeams } from '../storage/localStorage';
+import { displayRosterName, getMatchedGolferIds, getUnmatchedRosterIds, matchTeamRoster } from '../utils/playerMatching';
 
-const source = mockSource;
+type SelectableDataSource = Extract<DataSourceName, 'mock' | 'espn'>;
+
+const sources: Record<SelectableDataSource, TournamentSource> = {
+  mock: mockSource,
+  espn: espnSource,
+};
 
 const countStatuses = (team: FantasyTeam, playersById: Map<string, Player>) =>
   team.golferIds.reduce(
@@ -28,10 +35,14 @@ const countStatuses = (team: FantasyTeam, playersById: Map<string, Player>) =>
 
 export default function App() {
   const [tournament, setTournament] = useState<Tournament>();
+  const [selectedSource, setSelectedSource] = useState<SelectableDataSource>('mock');
   const [teams, setTeams] = useState<FantasyTeam[]>(() => loadTeams());
   const [editingTeam, setEditingTeam] = useState<FantasyTeam>();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
+  const [lastSuccessfulLoadAt, setLastSuccessfulLoadAt] = useState<string>();
+
+  const source = sources[selectedSource];
 
   const refreshTournament = async () => {
     setIsLoading(true);
@@ -39,6 +50,7 @@ export default function App() {
     try {
       const nextTournament = await source.fetchTournament();
       setTournament(nextTournament);
+      setLastSuccessfulLoadAt(new Date().toISOString());
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : 'Tournament data failed to load.');
     } finally {
@@ -48,7 +60,7 @@ export default function App() {
 
   useEffect(() => {
     void refreshTournament();
-  }, []);
+  }, [selectedSource]);
 
   useEffect(() => {
     saveTeams(teams);
@@ -58,13 +70,26 @@ export default function App() {
     if (!tournament) return [];
     const playersById = new Map(tournament.players.map((player) => [player.id, player]));
     return teams
-      .map((team) => ({
-        team,
-        totalPoints: getTeamTotalDraftKings(team, tournament),
-        ...countStatuses(team, playersById),
-      }))
+      .map((team) => {
+        const matches = matchTeamRoster(team, tournament.players, selectedSource);
+        const matchedGolferIds = getMatchedGolferIds(matches);
+        const matchedTeam = { ...team, golferIds: matchedGolferIds };
+
+        return {
+          team,
+          matchedGolferIds,
+          unmatchedRosterIds: getUnmatchedRosterIds(matches),
+          totalPoints: getTeamTotalDraftKings(matchedTeam, tournament),
+          ...countStatuses(matchedTeam, playersById),
+        };
+      })
       .sort((left, right) => right.totalPoints - left.totalPoints);
-  }, [teams, tournament]);
+  }, [selectedSource, teams, tournament]);
+
+  const unmatchedRosterNames = useMemo(
+    () => Array.from(new Set(summaries.flatMap((summary) => summary.unmatchedRosterIds).map(displayRosterName))),
+    [summaries],
+  );
 
   const handleCreateTeam = (name: string, manager: string) => {
     setTeams((currentTeams) => [...currentTeams, createTeam(name, manager)]);
@@ -143,6 +168,7 @@ export default function App() {
               <TeamCards
                 teams={teams}
                 players={tournament.players}
+                sourceName={selectedSource}
                 onEditTeam={setEditingTeam}
                 onDeleteTeam={handleDeleteTeam}
                 onRemoveGolfer={handleRemoveGolfer}
@@ -154,9 +180,13 @@ export default function App() {
             <DataStatusPanel
               sourceName={source.name}
               description={source.description}
+              selectedSource={selectedSource}
+              onSourceChange={setSelectedSource}
               tournament={tournament}
               isLoading={isLoading}
               error={error}
+              lastSuccessfulLoadAt={lastSuccessfulLoadAt}
+              unmatchedRosterNames={unmatchedRosterNames}
               onRefresh={refreshTournament}
             />
             <button onClick={() => setTeams(resetTeams())} className="rounded-md border border-stone-300 bg-white px-3 py-2 font-semibold hover:bg-stone-50">

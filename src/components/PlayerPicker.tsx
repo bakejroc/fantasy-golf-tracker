@@ -58,7 +58,7 @@ export function PlayerPicker({ teams, players, onAddGolfer }: PlayerPickerProps)
                 <div>
                   <p className="font-semibold">{player.name}</p>
                   <p className="text-sm text-stone-600">
-                    {player.country} · {formatScoreToPar(player.scoreToPar)} · {formatStatus(player.status)}
+                    {player.country} - {formatScoreToPar(player.scoreToPar)} - {formatStatus(player.status)}
                   </p>
                 </div>
                 <button

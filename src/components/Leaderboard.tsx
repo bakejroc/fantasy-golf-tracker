@@ -2,6 +2,7 @@ import { Trophy } from 'lucide-react';
 import type { Player, TeamSummary } from '../data/types';
 import { scoreTeamDraftKings } from '../scoring/draftKings';
 import { formatPoints, formatScoreToPar, formatStatus, statusClassName } from '../utils/formatting';
+import { displayRosterName } from '../utils/playerMatching';
 
 interface LeaderboardProps {
   summaries: TeamSummary[];
@@ -30,7 +31,10 @@ export function Leaderboard({ summaries, players }: LeaderboardProps) {
           </thead>
           <tbody>
             {summaries.map((summary, index) => {
-              const breakdowns = scoreTeamDraftKings({ ...summary.team }, { id: '', name: '', course: '', location: '', currentRound: 1, status: 'live', startsAt: '', updatedAt: '', players });
+              const breakdowns = scoreTeamDraftKings(
+                { ...summary.team, golferIds: summary.matchedGolferIds },
+                { id: '', name: '', course: '', location: '', currentRound: 1, status: 'live', startsAt: '', updatedAt: '', players },
+              );
               return (
                 <tr key={summary.team.id} className="align-top">
                   <td className="border-b border-stone-100 py-4 text-xl font-bold">#{index + 1}</td>
@@ -49,7 +53,7 @@ export function Leaderboard({ summaries, players }: LeaderboardProps) {
                             <div>
                               <p className="font-medium">{breakdown.playerName}</p>
                               <p className="text-xs text-stone-600">
-                                Pos {player.position ?? '-'} · {formatScoreToPar(player.scoreToPar)} · Thru {player.thru}
+                                Pos {player.position ?? '-'} - {formatScoreToPar(player.scoreToPar)} - Thru {player.thru}
                               </p>
                             </div>
                             <div className="flex items-center gap-2 md:justify-end">
@@ -61,6 +65,15 @@ export function Leaderboard({ summaries, players }: LeaderboardProps) {
                           </div>
                         );
                       })}
+                      {summary.unmatchedRosterIds.map((rosterId) => (
+                        <div key={rosterId} className="grid gap-2 rounded-md bg-rose-50 p-2 text-rose-800 md:grid-cols-[1fr_auto] md:items-center">
+                          <div>
+                            <p className="font-medium">{displayRosterName(rosterId)}</p>
+                            <p className="text-xs">Unmatched in selected data source</p>
+                          </div>
+                          <span className="font-bold">0</span>
+                        </div>
+                      ))}
                     </div>
                   </td>
                   <td className="border-b border-stone-100 py-4">

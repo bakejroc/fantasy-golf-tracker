@@ -1,5 +1,7 @@
 import type { Player, RawTournamentSource, Tournament } from './types';
 import { mockTournament } from './mockTournament';
+import { normalizeEspnScoreboard } from './espnAdapter';
+import type { EspnScoreboardResponse } from './espnTypes';
 
 const asNumber = (value: unknown): number | undefined => {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -40,9 +42,5 @@ export const normalisePgaTourTournament = (_source: RawTournamentSource): Tourna
 };
 
 export const normaliseEspnTournament = (_source: RawTournamentSource): Tournament => {
-  return {
-    ...mockTournament,
-    id: 'espn-reference',
-    updatedAt: new Date().toISOString(),
-  };
+  return normalizeEspnScoreboard(_source.payload as EspnScoreboardResponse, _source.fetchedAt);
 };

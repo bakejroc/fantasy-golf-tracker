@@ -21,6 +21,8 @@ export interface Player {
   id: string;
   name: string;
   country: string;
+  sourceIds?: Partial<Record<DataSourceName, string>>;
+  aliases?: string[];
   position?: number;
   scoreToPar?: number;
   thru: number | 'F';
@@ -64,6 +66,8 @@ export interface FantasyTeam {
 
 export interface TeamSummary {
   team: FantasyTeam;
+  matchedGolferIds: string[];
+  unmatchedRosterIds: string[];
   totalPoints: number;
   activeCount: number;
   madeCutCount: number;

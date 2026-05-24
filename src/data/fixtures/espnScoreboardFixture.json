@@ -1,0 +1,121 @@
+{
+  "day": {
+    "date": "2026-05-23"
+  },
+  "events": [
+    {
+      "id": "401811948",
+      "name": "THE CJ CUP Byron Nelson",
+      "shortName": "THE CJ CUP Byron Nelson",
+      "date": "2026-05-21T04:00Z",
+      "endDate": "2026-05-24T04:00Z",
+      "competitions": [
+        {
+          "id": "401811948",
+          "date": "2026-05-21T04:00Z",
+          "endDate": "2026-05-24T04:00Z",
+          "competitors": [
+            {
+              "id": "7081",
+              "order": 1,
+              "score": "-19",
+              "athlete": {
+                "id": "7081",
+                "displayName": "Si Woo Kim",
+                "fullName": "Si Woo Kim",
+                "shortName": "S. Kim",
+                "flag": { "alt": "South Korea" }
+              },
+              "linescores": [
+                {
+                  "value": 64,
+                  "displayValue": "-7",
+                  "period": 1,
+                  "linescores": [
+                    { "value": 4, "displayValue": "4", "period": 1, "scoreType": { "displayValue": "E" } },
+                    { "value": 3, "displayValue": "3", "period": 2, "scoreType": { "displayValue": "-1" } },
+                    { "value": 3, "displayValue": "3", "period": 3, "scoreType": { "displayValue": "-1" } }
+                  ]
+                },
+                {
+                  "value": 11,
+                  "displayValue": "-1",
+                  "period": 3,
+                  "linescores": [
+                    { "value": 4, "displayValue": "4", "period": 1, "scoreType": { "displayValue": "E" } },
+                    { "value": 4, "displayValue": "4", "period": 2, "scoreType": { "displayValue": "E" } },
+                    { "value": 3, "displayValue": "3", "period": 3, "scoreType": { "displayValue": "-1" } }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "10030",
+              "order": 2,
+              "score": "CUT",
+              "athlete": {
+                "id": "10030",
+                "displayName": "Zach Bauchou",
+                "fullName": "Zach Bauchou",
+                "shortName": "Z. Bauchou",
+                "flag": { "alt": "USA" }
+              },
+              "linescores": [
+                {
+                  "value": 74,
+                  "displayValue": "+3",
+                  "period": 1,
+                  "linescores": [
+                    { "value": 5, "displayValue": "5", "period": 1, "scoreType": { "displayValue": "+1" } }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "9999",
+              "order": 3,
+              "score": "WD",
+              "athlete": {
+                "id": "9999",
+                "displayName": "Lucas Glover",
+                "fullName": "Lucas Glover",
+                "shortName": "L. Glover",
+                "flag": { "alt": "USA" }
+              },
+              "linescores": [
+                {
+                  "value": 72,
+                  "displayValue": "E",
+                  "period": 1,
+                  "linescores": []
+                }
+              ]
+            },
+            {
+              "id": "4608",
+              "order": 4,
+              "score": "-4",
+              "athlete": {
+                "id": "4608",
+                "displayName": "Rory McIlroy",
+                "fullName": "Rory McIlroy",
+                "shortName": "R. McIlroy",
+                "flag": { "alt": "Northern Ireland" }
+              },
+              "linescores": [
+                {
+                  "value": 68,
+                  "displayValue": "-3",
+                  "period": 1,
+                  "linescores": [
+                    { "value": 3, "displayValue": "3", "period": 1, "scoreType": { "displayValue": "-1" } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

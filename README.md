@@ -1,6 +1,6 @@
 # Fantasy Golf Tracker
 
-Phase 1 of a Vite, React, TypeScript, Tailwind, Vitest, LocalStorage, and Netlify fantasy golf tracker.
+Phase 2 of a Vite, React, TypeScript, Tailwind, Vitest, LocalStorage, ESPN data, and Netlify fantasy golf tracker.
 
 ## What It Does
 
@@ -10,6 +10,9 @@ Phase 1 of a Vite, React, TypeScript, Tailwind, Vitest, LocalStorage, and Netlif
 - Score golfers with isolated DraftKings fantasy golf logic.
 - Show a polished leaderboard with team points, player points, position, score, thru, status, and active/cut/withdrawn counts.
 - Use normalized tournament data so mock, PGA Tour, or ESPN sources can share one UI contract.
+- Switch between Mock mode and ESPN Live mode.
+- Match stored fantasy roster IDs to live leaderboard players by ID, ESPN source ID, normalized name, or alias fallback.
+- Show unmatched fantasy players instead of silently dropping them from team totals.
 
 ## Run Locally
 
@@ -49,4 +52,27 @@ The included `netlify.toml` configures the same build settings and a single-page
 
 ## Data Notes
 
-Phase 1 uses realistic local mock data. `src/data/sources/pgaTourSource.ts` and `src/data/sources/espnSource.ts` are adapter stubs that document where live source work should plug in later.
+Mock mode uses realistic local data and remains the fallback/demo path.
+
+ESPN Live mode fetches `https://site.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard`. If browser CORS blocks the direct fetch, the app retries through the Netlify Function at `/.netlify/functions/espnLeaderboard`.
+
+Raw ESPN data is never read directly by React components. It flows through an adapter first:
+
+```text
+Raw ESPN response -> ESPN adapter -> normalized Tournament -> scoring/UI
+```
+
+This keeps the UI stable if the data source changes later.
+
+## Mock Vs ESPN Live
+
+Use the **Data source** panel in the app:
+
+- **Mock**: stable demo data, useful when live data is unavailable.
+- **ESPN Live**: current ESPN PGA leaderboard data, normalized into the same internal shape.
+
+If ESPN is down, blocked, or returns an unexpected shape, the error appears in the Data Status panel.
+
+## Netlify Functions
+
+`netlify.toml` points Netlify at `netlify/functions`. No API key is required for the ESPN proxy.

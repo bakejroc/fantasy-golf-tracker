@@ -14,6 +14,9 @@ Phase 2 of a Vite, React, TypeScript, Tailwind, Vitest, LocalStorage, ESPN data,
 - Match stored fantasy roster IDs to live leaderboard players by ID, ESPN source ID, normalized name, or alias fallback.
 - Show unmatched fantasy players instead of silently dropping them from team totals.
 - Upload a weekly DraftKings `.xlsx` lineup workbook, preview parsed lineups, and import them as fantasy teams.
+- Use a polished dashboard with tabs for Dashboard, Teams, Players, and Upload.
+- Search/sort the individual player leaderboard and open player detail views.
+- Toggle persistent light/dark mode.
 
 ## Run Locally
 
@@ -73,6 +76,17 @@ Use the **Data source** panel in the app:
 - **ESPN Live**: current ESPN PGA leaderboard data, normalized into the same internal shape.
 
 If ESPN is down, blocked, or returns an unexpected shape, the error appears in the Data Status panel.
+
+## Dashboard Navigation
+
+The app uses tab-style navigation rather than separate routed pages:
+
+- **Dashboard**: tournament summary cards, top 10 players, top 3 fantasy teams, and data status.
+- **Teams**: manual team tools, player picker, fantasy leaderboard, and team cards.
+- **Players**: searchable/sortable individual player leaderboard with click-through detail.
+- **Upload**: weekly DraftKings workbook import and preview flow.
+
+Light/dark mode is controlled by the toggle in the top bar and saved in LocalStorage.
 
 ## Weekly Lineup Upload
 

@@ -17,7 +17,7 @@ export function TeamCards({ teams, players, sourceName, onEditTeam, onDeleteTeam
   const fakeTournament = { id: '', name: '', course: '', location: '', currentRound: 1, status: 'live' as const, startsAt: '', updatedAt: '', players };
 
   if (teams.length === 0) {
-    return <p className="rounded-lg border border-dashed border-stone-300 bg-white p-6 text-center text-stone-600">No fantasy teams yet. Create one to start tracking the syndicate board.</p>;
+    return <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">No fantasy teams yet. Create one to start tracking the syndicate board.</p>;
   }
 
   return (
@@ -29,14 +29,14 @@ export function TeamCards({ teams, players, sourceName, onEditTeam, onDeleteTeam
         const scoresByPlayerId = new Map(scores.map((score) => [score.playerId, score]));
         const total = scores.reduce((sum, score) => sum + score.total, 0);
         return (
-          <article key={team.id} className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+          <article key={team.id} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-semibold">{team.name}</h3>
-                <p className="text-sm text-stone-500">{team.manager}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{team.manager}</p>
               </div>
               <div className="flex gap-1">
-                <button onClick={() => onEditTeam(team)} className="rounded-md p-2 text-stone-600 hover:bg-stone-100" title="Edit team">
+                <button onClick={() => onEditTeam(team)} className="rounded-md p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" title="Edit team">
                   <Edit3 size={18} />
                 </button>
                 <button onClick={() => onDeleteTeam(team.id)} className="rounded-md p-2 text-rose-700 hover:bg-rose-50" title="Delete team">
@@ -44,13 +44,13 @@ export function TeamCards({ teams, players, sourceName, onEditTeam, onDeleteTeam
                 </button>
               </div>
             </div>
-            <div className="mt-4 rounded-md bg-fairway-50 p-3">
-              <p className="text-sm text-fairway-700">DraftKings total</p>
-              <p className="text-3xl font-bold text-fairway-900">{formatPoints(total)}</p>
+            <div className="mt-4 rounded-md bg-fairway-50 p-3 dark:bg-emerald-400/10">
+              <p className="text-sm text-fairway-700 dark:text-emerald-200">DraftKings total</p>
+              <p className="text-3xl font-bold text-fairway-900 dark:text-emerald-100">{formatPoints(total)}</p>
             </div>
             <div className="mt-4 grid gap-3">
               {team.golferIds.length === 0 ? (
-                <p className="rounded-md bg-stone-100 p-3 text-sm text-stone-600">No golfers on this team yet.</p>
+                <p className="rounded-md bg-slate-100 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">No golfers on this team yet.</p>
               ) : (
                 <>
                   {matches
@@ -60,23 +60,23 @@ export function TeamCards({ teams, players, sourceName, onEditTeam, onDeleteTeam
                       const score = player ? scoresByPlayerId.get(player.id) : undefined;
                       if (!player || !score) return null;
                       return (
-                        <div key={score.playerId} className="rounded-md border border-stone-200 p-3">
+                        <div key={score.playerId} className="rounded-md border border-slate-200 p-3 dark:border-white/10 dark:bg-slate-800/60">
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <p className="font-semibold">{player.name}</p>
-                              <p className="text-sm text-stone-600">
+                              <p className="text-sm text-slate-600 dark:text-slate-400">
                                 Pos {player.position ?? '-'} - {formatScoreToPar(player.scoreToPar)} - Thru {player.thru}
                               </p>
                             </div>
-                            <button onClick={() => onRemoveGolfer(team.id, match.rosterId)} className="rounded-md p-2 text-stone-500 hover:bg-stone-100" title="Remove golfer">
+                            <button onClick={() => onRemoveGolfer(team.id, match.rosterId)} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700" title="Remove golfer">
                               <UserMinus size={18} />
                             </button>
                           </div>
                           <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                             <span className={`rounded-full px-2 py-1 font-semibold ${statusClassName(player.status)}`}>{formatStatus(player.status)}</span>
-                            <span className="rounded-md bg-stone-100 px-2 py-1">Holes {formatPoints(score.holePoints)}</span>
-                            <span className="rounded-md bg-stone-100 px-2 py-1">Place {formatPoints(score.placementPoints)}</span>
-                            <span className="rounded-md bg-stone-100 px-2 py-1">Bonus {formatPoints(score.streakBonus + score.bogeyFreeBonus + score.allRoundsUnder70Bonus + score.holeInOneBonus)}</span>
+                            <span className="rounded-md bg-slate-100 px-2 py-1 dark:bg-slate-700">Holes {formatPoints(score.holePoints)}</span>
+                            <span className="rounded-md bg-slate-100 px-2 py-1 dark:bg-slate-700">Place {formatPoints(score.placementPoints)}</span>
+                            <span className="rounded-md bg-slate-100 px-2 py-1 dark:bg-slate-700">Bonus {formatPoints(score.streakBonus + score.bogeyFreeBonus + score.allRoundsUnder70Bonus + score.holeInOneBonus)}</span>
                           </div>
                         </div>
                       );

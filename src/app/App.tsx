@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AppShell, type AppTab } from '../components/AppShell';
 import { DataStatusPanel } from '../components/DataStatusPanel';
+import { DashboardHome } from '../components/DashboardHome';
 import { Leaderboard } from '../components/Leaderboard';
 import { LineupImportPanel } from '../components/LineupImportPanel';
+import { PlayerLeaderboard } from '../components/PlayerLeaderboard';
 import { PlayerPicker } from '../components/PlayerPicker';
 import { TeamCards } from '../components/TeamCards';
 import { TeamForm } from '../components/TeamForm';
-import { TournamentHeader } from '../components/TournamentHeader';
 import { espnSource } from '../data/sources/espnSource';
 import { mockSource } from '../data/sources/mockSource';
 import type { DataSourceName, FantasyTeam, Player, TeamSummary, Tournament, TournamentSource } from '../data/types';
@@ -18,6 +20,13 @@ type SelectableDataSource = Extract<DataSourceName, 'mock' | 'espn'>;
 const sources: Record<SelectableDataSource, TournamentSource> = {
   mock: mockSource,
   espn: espnSource,
+};
+
+const getInitialTheme = (): 'light' | 'dark' => {
+  if (typeof window === 'undefined') return 'light';
+  const savedTheme = window.localStorage.getItem('fantasy-golf-tracker:theme');
+  if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 };
 
 const countStatuses = (team: FantasyTeam, playersById: Map<string, Player>) =>
@@ -37,6 +46,8 @@ const countStatuses = (team: FantasyTeam, playersById: Map<string, Player>) =>
 export default function App() {
   const [tournament, setTournament] = useState<Tournament>();
   const [selectedSource, setSelectedSource] = useState<SelectableDataSource>('mock');
+  const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => getInitialTheme());
   const [teams, setTeams] = useState<FantasyTeam[]>(() => loadTeams());
   const [editingTeam, setEditingTeam] = useState<FantasyTeam>();
   const [isLoading, setIsLoading] = useState(true);
@@ -44,6 +55,11 @@ export default function App() {
   const [lastSuccessfulLoadAt, setLastSuccessfulLoadAt] = useState<string>();
 
   const source = sources[selectedSource];
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    window.localStorage.setItem('fantasy-golf-tracker:theme', theme);
+  }, [theme]);
 
   const refreshTournament = async () => {
     setIsLoading(true);
@@ -144,69 +160,83 @@ export default function App() {
     setEditingTeam(undefined);
   };
 
+  const dataStatusPanel = (
+    <DataStatusPanel
+      sourceName={source.name}
+      description={source.description}
+      selectedSource={selectedSource}
+      onSourceChange={setSelectedSource}
+      tournament={tournament}
+      isLoading={isLoading}
+      error={error}
+      lastSuccessfulLoadAt={lastSuccessfulLoadAt}
+      unmatchedRosterNames={unmatchedRosterNames}
+      onRefresh={refreshTournament}
+    />
+  );
+
   return (
-    <main className="min-h-screen bg-[#f4f7f0] px-4 py-5 sm:px-6 lg:px-8">
-      <div className="mx-auto grid max-w-7xl gap-5">
-        {tournament ? (
-          <TournamentHeader tournament={tournament} />
-        ) : (
-          <div className="rounded-lg bg-ink px-5 py-8 text-white shadow-soft">
-            <p className="text-lg font-semibold">{isLoading ? 'Loading tournament data...' : 'Tournament unavailable'}</p>
-          </div>
-        )}
-
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="grid gap-5">
-            <TeamForm
-              editingTeam={editingTeam}
-              onCreateTeam={handleCreateTeam}
-              onUpdateTeam={handleUpdateTeam}
-              onCancelEdit={() => setEditingTeam(undefined)}
-            />
-
-            <LineupImportPanel onAppendTeams={handleAppendImportedTeams} onReplaceTeams={handleReplaceImportedTeams} />
-
-            {tournament && <PlayerPicker teams={teams} players={tournament.players} onAddGolfer={handleAddGolfer} />}
-
-            {isLoading && <p className="rounded-lg bg-white p-6 text-center text-stone-600 shadow-sm">Loading leaderboard...</p>}
-            {!isLoading && tournament && teams.length > 0 && <Leaderboard summaries={summaries} players={tournament.players} />}
-            {!isLoading && tournament && teams.length === 0 && (
-              <p className="rounded-lg border border-dashed border-stone-300 bg-white p-6 text-center text-stone-600">
-                Create your first fantasy team to populate the leaderboard.
-              </p>
-            )}
-
-            {tournament && (
-              <TeamCards
-                teams={teams}
-                players={tournament.players}
-                sourceName={selectedSource}
-                onEditTeam={setEditingTeam}
-                onDeleteTeam={handleDeleteTeam}
-                onRemoveGolfer={handleRemoveGolfer}
-              />
-            )}
-          </div>
-
-          <div className="grid content-start gap-5">
-            <DataStatusPanel
-              sourceName={source.name}
-              description={source.description}
-              selectedSource={selectedSource}
-              onSourceChange={setSelectedSource}
-              tournament={tournament}
-              isLoading={isLoading}
-              error={error}
-              lastSuccessfulLoadAt={lastSuccessfulLoadAt}
-              unmatchedRosterNames={unmatchedRosterNames}
-              onRefresh={refreshTournament}
-            />
-            <button onClick={() => setTeams(resetTeams())} className="rounded-md border border-stone-300 bg-white px-3 py-2 font-semibold hover:bg-stone-50">
+    <AppShell
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      sourceName={source.name}
+      theme={theme}
+      onToggleTheme={() => setTheme((currentTheme) => (currentTheme === 'dark' ? 'light' : 'dark'))}
+    >
+      {activeTab === 'dashboard' && (
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <DashboardHome tournament={tournament} summaries={summaries} lastSuccessfulLoadAt={lastSuccessfulLoadAt} error={error} />
+          <div className="grid content-start gap-4">
+            {dataStatusPanel}
+            <button onClick={() => setTeams(resetTeams())} className="rounded-md border border-slate-200 bg-white px-3 py-2 font-semibold hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900 dark:hover:bg-slate-800">
               Reset demo teams
             </button>
           </div>
         </div>
-      </div>
-    </main>
+      )}
+
+      {activeTab === 'teams' && (
+        <div className="grid gap-5">
+          <TeamForm
+            editingTeam={editingTeam}
+            onCreateTeam={handleCreateTeam}
+            onUpdateTeam={handleUpdateTeam}
+            onCancelEdit={() => setEditingTeam(undefined)}
+          />
+          {tournament && <PlayerPicker teams={teams} players={tournament.players} onAddGolfer={handleAddGolfer} />}
+          {isLoading && <p className="rounded-lg bg-white p-6 text-center text-slate-600 shadow-sm dark:bg-slate-900 dark:text-slate-300">Loading leaderboard...</p>}
+          {!isLoading && tournament && teams.length > 0 && <Leaderboard summaries={summaries} players={tournament.players} />}
+          {!isLoading && tournament && teams.length === 0 && (
+            <p className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">
+              Create or import your first fantasy team to populate the leaderboard.
+            </p>
+          )}
+          {tournament && (
+            <TeamCards
+              teams={teams}
+              players={tournament.players}
+              sourceName={selectedSource}
+              onEditTeam={setEditingTeam}
+              onDeleteTeam={handleDeleteTeam}
+              onRemoveGolfer={handleRemoveGolfer}
+            />
+          )}
+        </div>
+      )}
+
+      {activeTab === 'players' && <PlayerLeaderboard players={tournament?.players ?? []} />}
+
+      {activeTab === 'upload' && (
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <LineupImportPanel onAppendTeams={handleAppendImportedTeams} onReplaceTeams={handleReplaceImportedTeams} />
+          <div className="grid content-start gap-4">
+            {dataStatusPanel}
+            <button onClick={() => setActiveTab('teams')} className="rounded-md border border-slate-200 bg-white px-3 py-2 font-semibold hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900 dark:hover:bg-slate-800">
+              View teams
+            </button>
+          </div>
+        </div>
+      )}
+    </AppShell>
   );
 }

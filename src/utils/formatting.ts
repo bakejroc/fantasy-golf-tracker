@@ -24,10 +24,10 @@ export const formatStatus = (status: PlayerStatus): string => {
 
 export const statusClassName = (status: PlayerStatus): string => {
   const classes: Record<PlayerStatus, string> = {
-    active: 'bg-emerald-100 text-emerald-800',
-    'made-cut': 'bg-sky-100 text-sky-800',
-    'missed-cut': 'bg-amber-100 text-amber-800',
-    withdrawn: 'bg-rose-100 text-rose-800',
+    active: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200',
+    'made-cut': 'bg-sky-100 text-sky-800 dark:bg-sky-400/10 dark:text-sky-200',
+    'missed-cut': 'bg-amber-100 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200',
+    withdrawn: 'bg-rose-100 text-rose-800 dark:bg-rose-400/10 dark:text-rose-200',
   };
   return classes[status];
 };

@@ -33,31 +33,31 @@ export function TeamForm({ editingTeam, onCreateTeam, onUpdateTeam, onCancelEdit
   };
 
   return (
-    <form onSubmit={submit} className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+    <form onSubmit={submit} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">{editingTeam ? 'Edit team' : 'Create team'}</h2>
         {editingTeam && (
-          <button type="button" onClick={onCancelEdit} className="rounded-md p-2 text-stone-500 hover:bg-stone-100" title="Cancel edit">
+          <button type="button" onClick={onCancelEdit} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Cancel edit">
             <X size={18} />
           </button>
         )}
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-medium text-stone-700">
+        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
           Team name
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="mt-1 w-full rounded-md border border-stone-300 px-3 py-2"
+            className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-950"
             placeholder="Sunday Sweat"
           />
         </label>
-        <label className="text-sm font-medium text-stone-700">
+        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
           Manager
           <input
             value={manager}
             onChange={(event) => setManager(event.target.value)}
-            className="mt-1 w-full rounded-md border border-stone-300 px-3 py-2"
+            className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-950"
             placeholder="Jake"
           />
         </label>

@@ -71,32 +71,32 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
   };
 
   return (
-    <section className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+    <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <FileSpreadsheet size={20} className="text-fairway-700" />
           <h2 className="text-lg font-semibold">Upload weekly lineups</h2>
         </div>
         {importResult && (
-          <button type="button" onClick={clearImport} className="rounded-md p-2 text-stone-500 hover:bg-stone-100" title="Cancel import">
+          <button type="button" onClick={clearImport} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Cancel import">
             <X size={18} />
           </button>
         )}
       </div>
 
-      <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center hover:bg-stone-100">
-        <Upload size={24} className="text-stone-500" />
+      <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800/60 dark:hover:bg-slate-800">
+        <Upload size={24} className="text-slate-500" />
         <span className="mt-2 font-semibold">{fileName ?? 'Choose DraftKings .xlsx workbook'}</span>
-        <span className="mt-1 text-sm text-stone-500">First worksheet only, one lineup per row, six golfers per lineup.</span>
+        <span className="mt-1 text-sm text-slate-500 dark:text-slate-400">First worksheet only, one lineup per row, six golfers per lineup.</span>
         <input ref={fileInputRef} type="file" accept=".xlsx" onChange={handleFileChange} className="sr-only" />
       </label>
 
-      {error && <p className="mt-4 rounded-md bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+      {error && <p className="mt-4 rounded-md bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
 
       {importResult && (
         <div className="mt-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-stone-600">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
               {validCount} valid lineup{validCount === 1 ? '' : 's'} ready from {importResult.rows.length} preview row{importResult.rows.length === 1 ? '' : 's'}.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -112,19 +112,19 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
                 type="button"
                 onClick={replaceTeams}
                 disabled={validCount === 0}
-                className="rounded-md border border-stone-300 px-3 py-2 text-sm font-semibold hover:bg-stone-50 disabled:cursor-not-allowed disabled:text-stone-400"
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400 dark:border-white/10 dark:hover:bg-slate-800"
               >
                 Replace current slate
               </button>
-              <button type="button" onClick={clearImport} className="rounded-md border border-stone-300 px-3 py-2 text-sm font-semibold hover:bg-stone-50">
+              <button type="button" onClick={clearImport} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50 dark:border-white/10 dark:hover:bg-slate-800">
                 Cancel
               </button>
             </div>
           </div>
 
-          <div className="mt-4 max-h-96 overflow-auto rounded-md border border-stone-200">
+          <div className="mt-4 max-h-96 overflow-auto rounded-md border border-slate-200 dark:border-white/10">
             <table className="w-full min-w-[820px] border-separate border-spacing-0 text-left text-sm">
-              <thead className="sticky top-0 bg-stone-100 text-xs uppercase text-stone-500">
+              <thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-500 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
                   <th className="border-b border-stone-200 px-3 py-2">Status</th>
                   <th className="border-b border-stone-200 px-3 py-2">Lineup</th>
@@ -135,14 +135,14 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
               </thead>
               <tbody>
                 {importResult.rows.map((row) => (
-                  <tr key={row.sourceRowNumber} className={row.isValid ? 'bg-white' : 'bg-amber-50'}>
-                    <td className="border-b border-stone-100 px-3 py-2 font-semibold">{row.isValid ? 'Valid' : 'Skipped'}</td>
-                    <td className="border-b border-stone-100 px-3 py-2">{row.lineupName ?? '-'}</td>
-                    <td className="border-b border-stone-100 px-3 py-2">{row.sourceRowNumber}</td>
-                    <td className="border-b border-stone-100 px-3 py-2">
+                  <tr key={row.sourceRowNumber} className={row.isValid ? 'bg-white dark:bg-slate-900' : 'bg-amber-50 dark:bg-amber-950/20'}>
+                    <td className="border-b border-slate-100 px-3 py-2 font-semibold dark:border-white/10">{row.isValid ? 'Valid' : 'Skipped'}</td>
+                    <td className="border-b border-slate-100 px-3 py-2 dark:border-white/10">{row.lineupName ?? '-'}</td>
+                    <td className="border-b border-slate-100 px-3 py-2 dark:border-white/10">{row.sourceRowNumber}</td>
+                    <td className="border-b border-slate-100 px-3 py-2 dark:border-white/10">
                       {row.golfers.filter(Boolean).length > 0 ? row.golfers.filter(Boolean).join(', ') : '-'}
                     </td>
-                    <td className="border-b border-stone-100 px-3 py-2 text-stone-600">
+                    <td className="border-b border-slate-100 px-3 py-2 text-slate-600 dark:border-white/10 dark:text-slate-400">
                       {row.warnings.length > 0 ? row.warnings.map((warning) => warning.message).join(' ') : 'None'}
                     </td>
                   </tr>

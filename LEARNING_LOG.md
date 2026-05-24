@@ -19,6 +19,17 @@
 - Stored imported golfer names in the existing `FantasyTeam.golferIds` field so the existing matching system can resolve them against Mock or ESPN Live data.
 - Added tests for valid rows, skipped header rows, empty rows, malformed rows, team conversion, and imported-name matching.
 
+## Phase 3.5 Changes
+
+- Added a sticky app shell with tab navigation for Dashboard, Teams, Players, and Upload.
+- Added persistent light/dark mode with a top-bar toggle.
+- Added dashboard summary cards, a top 10 individual leaderboard widget, and a top 3 fantasy teams widget.
+- Added a searchable/sortable player leaderboard.
+- Added a player detail modal with DK points, round summaries, and hole-level rows where source data provides them.
+- Added Tailwind and PostCSS config files so Tailwind classes compile into production CSS.
+- Restyled existing upload, team, player picker, data status, and leaderboard panels for mobile and dark mode.
+- Added dashboard helper tests.
+
 ## Beginner Concepts
 
 ### Adapter Pattern
@@ -52,6 +63,22 @@ The upload flow previews parsed spreadsheet rows before changing LocalStorage. T
 ### Lazy Loading
 
 The `xlsx` parser is loaded only when a user uploads a workbook. This keeps the main app bundle smaller and avoids making every visitor download spreadsheet parsing code immediately.
+
+### Component Composition
+
+The UI is now split into smaller pieces like `AppShell`, `StatCard`, `DashboardHome`, `PlayerLeaderboard`, and `PlayerDetail`. This keeps each component focused and makes future pages easier to add.
+
+### State-Driven Tabs
+
+The app does not use a router yet. Instead, React state stores the active tab and conditionally renders the matching view. This is simpler for a single-page learning project and can be upgraded later.
+
+### Theme Persistence
+
+The theme toggle stores `light` or `dark` in LocalStorage and applies a `dark` class to the document. Tailwind's `dark:` classes then style the interface intentionally for dark mode.
+
+### Design Decisions
+
+The UI is shaped like a sports analytics dashboard: compact cards, strong leaderboard hierarchy, sticky navigation, and clear data status. The app avoids auth, database work, league sharing, and other product features for now.
 
 ## Commands To Run
 

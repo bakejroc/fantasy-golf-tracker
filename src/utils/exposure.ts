@@ -55,9 +55,12 @@ export const getPlayerExposureRows = (
 };
 
 export const getExposurePulse = (players: Player[], summaries: TeamSummary[]): ExposurePulse => {
-  const selectionsTracked = summaries.reduce((total, summary) => total + summary.team.golferIds.length, 0);
-  const matchedSelections = summaries.reduce((total, summary) => total + summary.matchedGolferIds.length, 0);
-  const unmatchedSelections = summaries.reduce((total, summary) => total + summary.unmatchedRosterIds.length, 0);
+  const uniqueRosterIds = new Set(summaries.flatMap((summary) => summary.team.golferIds));
+  const uniqueMatchedIds = new Set(summaries.flatMap((summary) => summary.matchedGolferIds));
+  const uniqueUnmatchedIds = new Set(summaries.flatMap((summary) => summary.unmatchedRosterIds));
+  const selectionsTracked = uniqueRosterIds.size;
+  const matchedSelections = uniqueMatchedIds.size;
+  const unmatchedSelections = uniqueUnmatchedIds.size;
   const exposureRows = getPlayerExposureRows(players, summaries);
   const cutPressureCount = players.filter((player) => player.status === 'missed-cut' || player.status === 'withdrawn').length;
 

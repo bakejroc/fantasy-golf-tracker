@@ -53,6 +53,7 @@ export default function App() {
   const [teams, setTeams] = useState<FantasyTeam[]>([]);
   const [outrightPositions] = useState<OutrightPosition[]>([]);
   const [editingTeam, setEditingTeam] = useState<FantasyTeam>();
+  const [expandedTeamId, setExpandedTeamId] = useState<string>();
   const [isLoading, setIsLoading] = useState(true);
   const [isTeamsLoading, setIsTeamsLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -216,6 +217,12 @@ export default function App() {
   const handleReplaceImportedTeams = (importedTeams: FantasyTeam[]) => {
     setTeams(importedTeams);
     setEditingTeam(undefined);
+    setExpandedTeamId(importedTeams[0]?.id);
+  };
+
+  const handleDashboardTeamSelect = (teamId: string) => {
+    setExpandedTeamId(teamId);
+    setActiveTab('teams');
   };
 
   const handleResetTeams = async () => {
@@ -275,6 +282,7 @@ export default function App() {
           isTeamsLoading={isTeamsLoading}
           onResetTeams={handleResetTeams}
           onTabChange={setActiveTab}
+          onTeamSelect={handleDashboardTeamSelect}
         />
       )}
 
@@ -285,12 +293,14 @@ export default function App() {
           summaries={summaries}
           selectedSource={selectedSource}
           editingTeam={editingTeam}
+          expandedTeamId={expandedTeamId}
           isLoading={isLoading}
           dataStatusPanel={dataStatusPanel}
           onCreateTeam={handleCreateTeam}
           onUpdateTeam={handleUpdateTeam}
           onCancelEdit={() => setEditingTeam(undefined)}
           onEditTeam={setEditingTeam}
+          onExpandedTeamChange={setExpandedTeamId}
           onDeleteTeam={handleDeleteTeam}
           onAddGolfer={handleAddGolfer}
           onRemoveGolfer={handleRemoveGolfer}

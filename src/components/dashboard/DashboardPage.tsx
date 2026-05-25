@@ -21,6 +21,7 @@ interface DashboardPageProps {
   isTeamsLoading: boolean;
   onResetTeams: () => void;
   onTabChange: (tab: AppTab) => void;
+  onTeamSelect: (teamId: string) => void;
 }
 
 const formatPercent = (value: number): string => `${value}%`;
@@ -36,6 +37,7 @@ export function DashboardPage({
   isTeamsLoading,
   onResetTeams,
   onTabChange,
+  onTeamSelect,
 }: DashboardPageProps) {
   const players = tournament?.players ?? [];
   const pulse = getExposurePulse(players, summaries);
@@ -91,7 +93,12 @@ export function DashboardPage({
           </div>
           <div className="grid gap-3 p-5">
             {topTeams.map((summary, index) => (
-              <div key={summary.team.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+              <button
+                key={summary.team.id}
+                type="button"
+                onClick={() => onTeamSelect(summary.team.id)}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/70 p-4 text-left transition hover:border-emerald-300 hover:bg-emerald-50/70 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-emerald-400/30 dark:hover:bg-emerald-400/5"
+              >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 font-black text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
                     {index + 1}
@@ -104,7 +111,7 @@ export function DashboardPage({
                   </div>
                 </div>
                 <b className="text-lg font-black">{formatPoints(summary.totalPoints)}</b>
-              </div>
+              </button>
             ))}
             {topTeams.length === 0 && <EmptyState title="No fantasy teams yet" message="Create or import teams to populate the syndicate standings." />}
           </div>
@@ -116,29 +123,37 @@ export function DashboardPage({
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid gap-5">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Card className="p-4">
-              <Database size={18} className="text-emerald-500" />
-              <p className="mt-3 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Tournament</p>
-              <p className="mt-1 truncate text-xl font-black">{tournament?.name ?? 'Loading'}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{tournament?.course ?? 'Waiting for data'}</p>
+            <Card className="p-3">
+              <div className="flex items-center gap-2">
+                <Database size={15} className="text-emerald-500" />
+                <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Tournament</p>
+              </div>
+              <p className="mt-2 truncate text-base font-black">{tournament?.name ?? 'Loading'}</p>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{tournament?.course ?? 'Waiting for data'}</p>
             </Card>
-            <Card className="p-4">
-              <Users size={18} className="text-sky-500" />
-              <p className="mt-3 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Players loaded</p>
-              <p className="mt-1 text-xl font-black">{players.length}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{activeCount} active</p>
+            <Card className="p-3">
+              <div className="flex items-center gap-2">
+                <Users size={15} className="text-sky-500" />
+                <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Players loaded</p>
+              </div>
+              <p className="mt-2 text-base font-black">{players.length}</p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{activeCount} active</p>
             </Card>
-            <Card className="p-4">
-              <AlertTriangle size={18} className="text-amber-500" />
-              <p className="mt-3 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Unmatched</p>
-              <p className="mt-1 text-xl font-black">{pulse.unmatchedSelections}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Roster slots needing a match</p>
+            <Card className="p-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle size={15} className="text-amber-500" />
+                <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Unmatched</p>
+              </div>
+              <p className="mt-2 text-base font-black">{pulse.unmatchedSelections}</p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Roster slots needing a match</p>
             </Card>
-            <Card className="p-4">
-              <CircleDot size={18} className="text-emerald-500" />
-              <p className="mt-3 text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Last update</p>
-              <p className="mt-1 text-xl font-black">{lastSuccessfulLoadAt ? new Date(lastSuccessfulLoadAt).toLocaleTimeString() : '-'}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{tournament?.status ?? 'No status'}</p>
+            <Card className="p-3">
+              <div className="flex items-center gap-2">
+                <CircleDot size={15} className="text-emerald-500" />
+                <p className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Last update</p>
+              </div>
+              <p className="mt-2 text-base font-black">{lastSuccessfulLoadAt ? new Date(lastSuccessfulLoadAt).toLocaleTimeString() : '-'}</p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{tournament?.status ?? 'No status'}</p>
             </Card>
           </div>
 

@@ -88,4 +88,16 @@ describe('exposure helpers', () => {
     expect(pulse.unmatchedSelections).toBe(1);
     expect(pulse.matchedPercent).toBe(50);
   });
+
+  it('counts selections tracked as unique roster entries across teams', () => {
+    const pulse = getExposurePulse(players, [
+      summary('team-1', ['rory-mcilroy', 'scottie-scheffler'], ['rory-mcilroy', 'scottie-scheffler']),
+      summary('team-2', ['rory-mcilroy', 'Unknown Golfer'], ['rory-mcilroy'], ['Unknown Golfer']),
+    ]);
+
+    expect(pulse.selectionsTracked).toBe(3);
+    expect(pulse.matchedSelections).toBe(2);
+    expect(pulse.unmatchedSelections).toBe(1);
+    expect(pulse.matchedPercent).toBe(67);
+  });
 });

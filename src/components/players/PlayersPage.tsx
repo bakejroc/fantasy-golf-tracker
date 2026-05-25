@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { Player, TeamSummary } from '../../data/types';
 import { getPlayerLeaderboardRows, type PlayerSortKey } from '../../utils/dashboard';
 import { getPlayerExposureRows } from '../../utils/exposure';
@@ -7,7 +7,7 @@ import { formatPoints, formatScoreToPar, formatStatus, statusClassName } from '.
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
 import { EmptyState } from '../ui/EmptyState';
-import { PlayerDetailsDrawer } from './PlayerDetailsDrawer';
+import { PlayerScorecard } from './PlayerScorecard';
 
 interface PlayersPageProps {
   players: Player[];
@@ -25,7 +25,7 @@ const initials = (name: string): string =>
 export function PlayersPage({ players, summaries }: PlayersPageProps) {
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<PlayerSortKey>('position');
-  const [selectedPlayer, setSelectedPlayer] = useState<Player>();
+  const [expandedPlayerId, setExpandedPlayerId] = useState<string>();
 
   const exposureByPlayerId = useMemo(
     () => new Map(getPlayerExposureRows(players, summaries).map((row) => [row.player.id, row])),
@@ -98,33 +98,45 @@ export function PlayersPage({ players, summaries }: PlayersPageProps) {
                 {rows.map((row, index) => {
                   const exposure = exposureByPlayerId.get(row.player.id);
                   return (
-                    <tr key={row.player.id} onClick={() => setSelectedPlayer(row.player)} className="cursor-pointer hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5">
-                      <td className="border-b border-slate-100 px-4 py-3 font-black text-slate-400 dark:border-white/10">#{row.player.position ?? index + 1}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
-                        <div className="flex items-center gap-3">
-                          <span className="grid h-9 w-9 place-items-center rounded-2xl bg-sky-100 font-black text-sky-700 dark:bg-sky-400/10 dark:text-sky-200">
-                            {initials(row.player.name)}
+                    <Fragment key={row.player.id}>
+                      <tr
+                        onClick={() => setExpandedPlayerId((current) => (current === row.player.id ? undefined : row.player.id))}
+                        className="cursor-pointer hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5"
+                      >
+                        <td className="border-b border-slate-100 px-4 py-3 font-black text-slate-400 dark:border-white/10">#{row.player.position ?? index + 1}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                          <div className="flex items-center gap-3">
+                            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-sky-100 font-black text-sky-700 dark:bg-sky-400/10 dark:text-sky-200">
+                              {initials(row.player.name)}
+                            </span>
+                            <span>
+                              <span className="block font-black">{row.player.name}</span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">{row.player.country}</span>
+                            </span>
+                          </div>
+                        </td>
+                        <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatScoreToPar(row.player.scoreToPar)}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">{row.player.thru}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatPoints(row.dkPoints)}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                          {exposure ? <Chip tone={exposure.ourExposure >= 50 ? 'warn' : 'good'}>{exposure.ourExposure}%</Chip> : ''}
+                        </td>
+                        <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{exposure?.fieldExposure ?? ''}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{exposure?.leverage ?? ''}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-black ${statusClassName(row.player.status)}`}>
+                            {formatStatus(row.player.status)}
                           </span>
-                          <span>
-                            <span className="block font-black">{row.player.name}</span>
-                            <span className="text-xs text-slate-500 dark:text-slate-400">{row.player.country}</span>
-                          </span>
-                        </div>
-                      </td>
-                      <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatScoreToPar(row.player.scoreToPar)}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">{row.player.thru}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatPoints(row.dkPoints)}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
-                        {exposure ? <Chip tone={exposure.ourExposure >= 50 ? 'warn' : 'good'}>{exposure.ourExposure}%</Chip> : ''}
-                      </td>
-                      <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{exposure?.fieldExposure ?? ''}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{exposure?.leverage ?? ''}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-black ${statusClassName(row.player.status)}`}>
-                          {formatStatus(row.player.status)}
-                        </span>
-                      </td>
-                    </tr>
+                        </td>
+                      </tr>
+                      {expandedPlayerId === row.player.id && (
+                        <tr>
+                          <td colSpan={9} className="border-b border-slate-100 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.025]">
+                            <PlayerScorecard player={row.player} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -132,7 +144,6 @@ export function PlayersPage({ players, summaries }: PlayersPageProps) {
           </div>
         )}
       </Card>
-      {selectedPlayer && <PlayerDetailsDrawer player={selectedPlayer} onClose={() => setSelectedPlayer(undefined)} />}
     </>
   );
 }

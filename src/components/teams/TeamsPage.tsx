@@ -15,12 +15,14 @@ interface TeamsPageProps {
   summaries: TeamSummary[];
   selectedSource: DataSourceName;
   editingTeam?: FantasyTeam;
+  expandedTeamId?: string;
   isLoading: boolean;
   dataStatusPanel: ReactNode;
   onCreateTeam: (name: string, manager: string) => void;
   onUpdateTeam: (teamId: string, name: string, manager: string) => void;
   onCancelEdit: () => void;
   onEditTeam: (team: FantasyTeam) => void;
+  onExpandedTeamChange: (teamId?: string) => void;
   onDeleteTeam: (teamId: string) => void;
   onAddGolfer: (teamId: string, playerId: string) => void;
   onRemoveGolfer: (teamId: string, playerId: string) => void;
@@ -34,12 +36,14 @@ export function TeamsPage({
   summaries,
   selectedSource,
   editingTeam,
+  expandedTeamId,
   isLoading,
   dataStatusPanel,
   onCreateTeam,
   onUpdateTeam,
   onCancelEdit,
   onEditTeam,
+  onExpandedTeamChange,
   onDeleteTeam,
   onAddGolfer,
   onRemoveGolfer,
@@ -132,6 +136,8 @@ export function TeamsPage({
             players={players}
             sourceName={selectedSource}
             onEditTeam={onEditTeam}
+            expandedTeamId={expandedTeamId}
+            onExpandedTeamChange={onExpandedTeamChange}
             onDeleteTeam={onDeleteTeam}
             onRemoveGolfer={onRemoveGolfer}
           />

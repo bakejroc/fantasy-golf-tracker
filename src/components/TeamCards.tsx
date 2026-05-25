@@ -1,4 +1,4 @@
-import { Edit3, Trash2, UserMinus } from 'lucide-react';
+import { ChevronDown, Edit3, Trash2, UserMinus } from 'lucide-react';
 import type { DataSourceName, FantasyTeam, Player } from '../data/types';
 import { scoreTeamDraftKings } from '../scoring/draftKings';
 import { formatPoints, formatScoreToPar, formatStatus, statusClassName } from '../utils/formatting';
@@ -8,12 +8,14 @@ interface TeamCardsProps {
   teams: FantasyTeam[];
   players: Player[];
   sourceName: DataSourceName;
+  expandedTeamId?: string;
+  onExpandedTeamChange: (teamId?: string) => void;
   onEditTeam: (team: FantasyTeam) => void;
   onDeleteTeam: (teamId: string) => void;
   onRemoveGolfer: (teamId: string, playerId: string) => void;
 }
 
-export function TeamCards({ teams, players, sourceName, onEditTeam, onDeleteTeam, onRemoveGolfer }: TeamCardsProps) {
+export function TeamCards({ teams, players, sourceName, expandedTeamId, onExpandedTeamChange, onEditTeam, onDeleteTeam, onRemoveGolfer }: TeamCardsProps) {
   const fakeTournament = { id: '', name: '', course: '', location: '', currentRound: 1, status: 'live' as const, startsAt: '', updatedAt: '', players };
 
   if (teams.length === 0) {
@@ -28,14 +30,20 @@ export function TeamCards({ teams, players, sourceName, onEditTeam, onDeleteTeam
         const scores = scoreTeamDraftKings({ ...team, golferIds: matchedGolferIds }, fakeTournament);
         const scoresByPlayerId = new Map(scores.map((score) => [score.playerId, score]));
         const total = scores.reduce((sum, score) => sum + score.total, 0);
+        const isExpanded = expandedTeamId === team.id;
         return (
           <article key={team.id} className="rounded-2xl border border-slate-200/70 bg-white/82 p-4 shadow-soft backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/78">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-black">{team.name}</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{team.manager}</p>
-              </div>
-              <div className="flex gap-1">
+              <button type="button" onClick={() => onExpandedTeamChange(isExpanded ? undefined : team.id)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-emerald-50 font-black text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
+                  <ChevronDown size={18} className={isExpanded ? 'rotate-180 transition' : 'transition'} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-lg font-black">{team.name}</span>
+                  <span className="block truncate text-sm text-slate-500 dark:text-slate-400">{team.manager} / {team.golferIds.length} golfers</span>
+                </span>
+              </button>
+              <div className="flex shrink-0 gap-1">
                 <button onClick={() => onEditTeam(team)} className="rounded-full p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]" title="Edit team">
                   <Edit3 size={18} />
                 </button>
@@ -48,7 +56,7 @@ export function TeamCards({ teams, players, sourceName, onEditTeam, onDeleteTeam
               <p className="text-sm text-fairway-700 dark:text-emerald-200">DraftKings total</p>
               <p className="text-3xl font-black text-fairway-900 dark:text-emerald-100">{formatPoints(total)}</p>
             </div>
-            <div className="mt-4 grid gap-3">
+            {isExpanded && <div className="mt-4 grid gap-3">
               {team.golferIds.length === 0 ? (
                 <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">No golfers on this team yet.</p>
               ) : (
@@ -98,7 +106,7 @@ export function TeamCards({ teams, players, sourceName, onEditTeam, onDeleteTeam
                     ))}
                 </>
               )}
-            </div>
+            </div>}
           </article>
         );
       })}

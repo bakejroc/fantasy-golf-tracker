@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell, type AppTab } from '../components/AppShell';
 import { DataStatusPanel } from '../components/DataStatusPanel';
 import { DashboardHome } from '../components/DashboardHome';
@@ -12,7 +12,9 @@ import { espnSource } from '../data/sources/espnSource';
 import { mockSource } from '../data/sources/mockSource';
 import type { DataSourceName, FantasyTeam, Player, TeamSummary, Tournament, TournamentSource } from '../data/types';
 import { getTeamTotalDraftKings } from '../scoring/draftKings';
-import { createTeam, loadTeams, resetTeams, saveTeams } from '../storage/localStorage';
+import { createLocalStorageRepository, createLocalStorageStatus } from '../storage/localStorageRepository';
+import { createTeam } from '../storage/teamFactory';
+import { createTeamRepository } from '../storage/teamRepository';
 import { displayRosterName, getMatchedGolferIds, getUnmatchedRosterIds, matchTeamRoster } from '../utils/playerMatching';
 
 type SelectableDataSource = Extract<DataSourceName, 'mock' | 'espn'>;
@@ -44,15 +46,20 @@ const countStatuses = (team: FantasyTeam, playersById: Map<string, Player>) =>
   );
 
 export default function App() {
+  const initialRepository = useMemo(() => createTeamRepository(), []);
   const [tournament, setTournament] = useState<Tournament>();
-  const [selectedSource, setSelectedSource] = useState<SelectableDataSource>('mock');
+  const [selectedSource, setSelectedSource] = useState<SelectableDataSource>('espn');
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
   const [theme, setTheme] = useState<'light' | 'dark'>(() => getInitialTheme());
-  const [teams, setTeams] = useState<FantasyTeam[]>(() => loadTeams());
+  const [teamRepository, setTeamRepository] = useState(initialRepository);
+  const [storageStatus, setStorageStatus] = useState(initialRepository.status);
+  const [teams, setTeams] = useState<FantasyTeam[]>([]);
   const [editingTeam, setEditingTeam] = useState<FantasyTeam>();
   const [isLoading, setIsLoading] = useState(true);
+  const [isTeamsLoading, setIsTeamsLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [lastSuccessfulLoadAt, setLastSuccessfulLoadAt] = useState<string>();
+  const hasLoadedTeams = useRef(false);
 
   const source = sources[selectedSource];
 
@@ -80,8 +87,61 @@ export default function App() {
   }, [selectedSource]);
 
   useEffect(() => {
-    saveTeams(teams);
-  }, [teams]);
+    let isActive = true;
+    const repository = createTeamRepository();
+
+    setTeamRepository(repository);
+    setStorageStatus(repository.status);
+    setIsTeamsLoading(true);
+
+    repository
+      .loadTeams()
+      .then((loadedTeams) => {
+        if (!isActive) return;
+        setTeams(loadedTeams);
+        setStorageStatus(repository.status);
+      })
+      .catch(async (caughtError) => {
+        const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to load.';
+        const fallbackRepository = createLocalStorageRepository(
+          createLocalStorageStatus('Supabase failed to load, so this browser is using LocalStorage fallback.', message),
+        );
+        const localTeams = await fallbackRepository.loadTeams();
+        if (!isActive) return;
+        setTeamRepository(fallbackRepository);
+        setStorageStatus(fallbackRepository.status);
+        setTeams(localTeams);
+      })
+      .finally(() => {
+        if (!isActive) return;
+        hasLoadedTeams.current = true;
+        setIsTeamsLoading(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hasLoadedTeams.current) return;
+
+    let isActive = true;
+    teamRepository.saveTeams(teams).catch(async (caughtError) => {
+      const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to save.';
+      const fallbackRepository = createLocalStorageRepository(
+        createLocalStorageStatus('Supabase failed to save, so changes are stored in this browser only.', message),
+      );
+      await fallbackRepository.saveTeams(teams);
+      if (!isActive) return;
+      setTeamRepository(fallbackRepository);
+      setStorageStatus(fallbackRepository.status);
+    });
+
+    return () => {
+      isActive = false;
+    };
+  }, [teamRepository, teams]);
 
   const summaries = useMemo<TeamSummary[]>(() => {
     if (!tournament) return [];
@@ -160,6 +220,26 @@ export default function App() {
     setEditingTeam(undefined);
   };
 
+  const handleResetTeams = async () => {
+    setIsTeamsLoading(true);
+    try {
+      const resetTeams = await teamRepository.resetTeams();
+      setTeams(resetTeams);
+      setStorageStatus(teamRepository.status);
+    } catch (caughtError) {
+      const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to reset.';
+      const fallbackRepository = createLocalStorageRepository(
+        createLocalStorageStatus('Supabase failed to reset, so this browser is using LocalStorage fallback.', message),
+      );
+      const localTeams = await fallbackRepository.resetTeams();
+      setTeamRepository(fallbackRepository);
+      setStorageStatus(fallbackRepository.status);
+      setTeams(localTeams);
+    } finally {
+      setIsTeamsLoading(false);
+    }
+  };
+
   const dataStatusPanel = (
     <DataStatusPanel
       sourceName={source.name}
@@ -171,6 +251,7 @@ export default function App() {
       error={error}
       lastSuccessfulLoadAt={lastSuccessfulLoadAt}
       unmatchedRosterNames={unmatchedRosterNames}
+      storageStatus={storageStatus}
       onRefresh={refreshTournament}
     />
   );
@@ -188,8 +269,8 @@ export default function App() {
           <DashboardHome tournament={tournament} summaries={summaries} lastSuccessfulLoadAt={lastSuccessfulLoadAt} error={error} />
           <div className="grid content-start gap-4">
             {dataStatusPanel}
-            <button onClick={() => setTeams(resetTeams())} className="rounded-md border border-slate-200 bg-white px-3 py-2 font-semibold hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900 dark:hover:bg-slate-800">
-              Reset demo teams
+            <button onClick={handleResetTeams} disabled={isTeamsLoading} className="rounded-md border border-slate-200 bg-white px-3 py-2 font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-slate-900 dark:hover:bg-slate-800">
+              {isTeamsLoading ? 'Loading teams...' : 'Reset demo teams'}
             </button>
           </div>
         </div>

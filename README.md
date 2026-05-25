@@ -1,12 +1,12 @@
 # Fantasy Golf Tracker
 
-Phase 2 of a Vite, React, TypeScript, Tailwind, Vitest, LocalStorage, ESPN data, and Netlify fantasy golf tracker.
+Fantasy golf tracker built with Vite, React, TypeScript, Tailwind, Vitest, Supabase-ready shared storage, LocalStorage fallback, ESPN data, and Netlify.
 
 ## What It Does
 
 - Create, edit, and delete fantasy teams.
 - Add or remove golfers from each team.
-- Persist teams in browser LocalStorage.
+- Persist teams in shared Supabase storage when configured, or browser LocalStorage as a fallback.
 - Score golfers with isolated DraftKings fantasy golf logic.
 - Show a polished leaderboard with team points, player points, position, score, thru, status, and active/cut/withdrawn counts.
 - Use normalized tournament data so mock, PGA Tour, or ESPN sources can share one UI contract.
@@ -58,7 +58,7 @@ The included `netlify.toml` configures the same build settings and a single-page
 
 Mock mode uses realistic local data and remains the fallback/demo path.
 
-ESPN Live mode fetches `https://site.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard`. If browser CORS blocks the direct fetch, the app retries through the Netlify Function at `/.netlify/functions/espnLeaderboard`.
+ESPN Live mode is the default data source and fetches `https://site.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard`. If browser CORS blocks the direct fetch, the app retries through the Netlify Function at `/.netlify/functions/espnLeaderboard`.
 
 Raw ESPN data is never read directly by React components. It flows through an adapter first:
 
@@ -76,6 +76,47 @@ Use the **Data source** panel in the app:
 - **ESPN Live**: current ESPN PGA leaderboard data, normalized into the same internal shape.
 
 If ESPN is down, blocked, or returns an unexpected shape, the error appears in the Data Status panel.
+
+## Shared Team Storage
+
+Phase 4 adds a repository layer between React and team storage:
+
+```text
+App actions -> Team repository -> Supabase or LocalStorage
+```
+
+If these Vite env vars exist, the app uses Supabase:
+
+```bash
+VITE_SUPABASE_URL=your-project-url
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+If either env var is missing, or Supabase fails to load/save, the app falls back to LocalStorage so the deployed site still works.
+
+The Data Status panel shows the active team storage mode:
+
+- **Shared Supabase storage**: teams are saved to the shared active slate.
+- **Local browser storage**: teams are saved only in the current browser.
+
+### Supabase Setup
+
+1. Create a Supabase project.
+2. Open the Supabase SQL editor.
+3. Run `docs/supabase-schema.sql`.
+4. Copy the project URL and anon key.
+5. Add them to `.env.local` for local development.
+6. Add the same variables in Netlify under **Site configuration > Environment variables**.
+7. Redeploy Netlify.
+
+The Phase 4 schema uses beginner-readable tables:
+
+- `competitions`
+- `slates`
+- `teams`
+- `team_players`
+
+No auth exists yet. For the small-group MVP, this means anyone with the site can update the shared slate if Supabase env vars are configured. Auth and permissions belong in a later phase.
 
 ## Dashboard Navigation
 
@@ -110,3 +151,16 @@ Use **Import lineups** to append imported teams to the current slate, or **Repla
 ## Netlify Functions
 
 `netlify.toml` points Netlify at `netlify/functions`. No API key is required for the ESPN proxy.
+
+## Netlify Environment Variables
+
+For ESPN, no env vars are needed.
+
+For shared Supabase team storage, set:
+
+```text
+VITE_SUPABASE_URL
+VITE_SUPABASE_ANON_KEY
+```
+
+Vite only exposes browser env vars that start with `VITE_`, which is why the names use that prefix.

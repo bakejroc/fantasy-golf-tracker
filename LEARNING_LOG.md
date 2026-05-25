@@ -30,6 +30,18 @@
 - Restyled existing upload, team, player picker, data status, and leaderboard panels for mobile and dark mode.
 - Added dashboard helper tests.
 
+## Phase 4 Changes
+
+- Added the Supabase browser client dependency.
+- Added typed storage models for `Competition`, `Slate`, `Team`, and `TeamPlayer`.
+- Added a team repository layer so `App.tsx` no longer talks directly to LocalStorage.
+- Added a LocalStorage repository as the safe fallback.
+- Added a Supabase repository that loads and saves the shared active slate.
+- Added storage status messaging in the Data Status panel.
+- Made ESPN Live the default data source while keeping Mock selectable.
+- Added `docs/supabase-schema.sql` with the proposed Supabase tables.
+- Added repository mapping tests so Supabase rows can round-trip into the existing `FantasyTeam` model.
+
 ## Beginner Concepts
 
 ### Adapter Pattern
@@ -80,6 +92,26 @@ The theme toggle stores `light` or `dark` in LocalStorage and applies a `dark` c
 
 The UI is shaped like a sports analytics dashboard: compact cards, strong leaderboard hierarchy, sticky navigation, and clear data status. The app avoids auth, database work, league sharing, and other product features for now.
 
+### Repository Pattern
+
+A repository is a small layer that hides where data is stored. React can call `loadTeams` or `saveTeams` without knowing whether the data lives in Supabase or LocalStorage. This keeps the UI simple and makes storage easier to change later.
+
+### Vite Environment Variables
+
+Browser code cannot read every server environment variable. Vite only exposes variables that start with `VITE_`, so Supabase uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+
+### Supabase Tables
+
+The Phase 4 database shape separates the contest idea into `competitions`, `slates`, `teams`, and `team_players`. The current UI still uses one active slate, but this structure leaves room for future weekly slates and competitions without rewriting the app again.
+
+### LocalStorage Fallback
+
+If Supabase is not configured, or if a Supabase load/save fails, the app falls back to LocalStorage. This protects Netlify deploys and local development because missing database credentials do not break the app.
+
+### Phase 4 Limitation
+
+There is still no auth. Supabase storage is shared, but not permissioned. That is acceptable for the small syndicate MVP and should be tightened before a public launch.
+
 ## Commands To Run
 
 ```bash
@@ -87,4 +119,4 @@ npm test
 npm run build
 ```
 
-If those pass locally, commit and push so Netlify can deploy Phase 2.
+If those pass locally, commit and push so Netlify can deploy the latest phase.

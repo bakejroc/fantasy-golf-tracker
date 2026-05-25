@@ -1,5 +1,6 @@
 import { Database, RefreshCw } from 'lucide-react';
 import type { DataSourceName, Tournament } from '../data/types';
+import type { StorageStatus } from '../storage/types';
 
 type SelectableDataSource = Extract<DataSourceName, 'mock' | 'espn'>;
 
@@ -13,6 +14,7 @@ interface DataStatusPanelProps {
   error?: string;
   lastSuccessfulLoadAt?: string;
   unmatchedRosterNames: string[];
+  storageStatus: StorageStatus;
   onRefresh: () => void;
 }
 
@@ -26,6 +28,7 @@ export function DataStatusPanel({
   error,
   lastSuccessfulLoadAt,
   unmatchedRosterNames,
+  storageStatus,
   onRefresh,
 }: DataStatusPanelProps) {
   return (
@@ -68,8 +71,22 @@ export function DataStatusPanel({
             {unmatchedRosterNames.length === 0 ? 'None' : unmatchedRosterNames.join(', ')}
           </dd>
         </div>
+        <div>
+          <dt className="font-semibold text-slate-700 dark:text-slate-200">Team storage</dt>
+          <dd className="text-slate-600 dark:text-slate-400">
+            <span className={storageStatus.isShared ? 'font-semibold text-fairway-700 dark:text-fairway-300' : 'font-semibold'}>
+              {storageStatus.label}
+            </span>
+            <span className="mt-1 block">{storageStatus.detail}</span>
+          </dd>
+        </div>
       </dl>
       {error && <p className="mt-4 rounded-md bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
+      {storageStatus.error && (
+        <p className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+          {storageStatus.error}
+        </p>
+      )}
       <button onClick={onRefresh} className="mt-4 inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-2 font-semibold hover:bg-slate-50 dark:border-white/10 dark:hover:bg-slate-800">
         <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />
         Refresh {selectedSource === 'espn' ? 'ESPN Live' : 'mock data'}

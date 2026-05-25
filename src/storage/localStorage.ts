@@ -1,8 +1,9 @@
 import type { FantasyTeam } from '../data/types';
+import { createTeam } from './teamFactory';
 
 const STORAGE_KEY = 'fantasy-golf-tracker:teams:v1';
 
-const fallbackTeams: FantasyTeam[] = [
+export const fallbackTeams: FantasyTeam[] = [
   {
     id: 'team-aces',
     name: 'Back Nine Aces',
@@ -23,29 +24,25 @@ const fallbackTeams: FantasyTeam[] = [
 
 const isBrowser = (): boolean => typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
 
-export const createTeam = (name: string, manager: string): FantasyTeam => ({
-  id: crypto.randomUUID(),
-  name: name.trim(),
-  manager: manager.trim(),
-  golferIds: [],
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-});
+export { createTeam };
+
+export const getFallbackTeams = (): FantasyTeam[] => fallbackTeams.map((team) => ({ ...team, golferIds: [...team.golferIds] }));
 
 export const loadTeams = (): FantasyTeam[] => {
-  if (!isBrowser()) return fallbackTeams;
+  if (!isBrowser()) return getFallbackTeams();
 
   const raw = window.localStorage.getItem(STORAGE_KEY);
   if (!raw) {
-    saveTeams(fallbackTeams);
-    return fallbackTeams;
+    const teams = getFallbackTeams();
+    saveTeams(teams);
+    return teams;
   }
 
   try {
     const parsed = JSON.parse(raw) as FantasyTeam[];
-    return Array.isArray(parsed) ? parsed : fallbackTeams;
+    return Array.isArray(parsed) ? parsed : getFallbackTeams();
   } catch {
-    return fallbackTeams;
+    return getFallbackTeams();
   }
 };
 
@@ -55,6 +52,7 @@ export const saveTeams = (teams: FantasyTeam[]): void => {
 };
 
 export const resetTeams = (): FantasyTeam[] => {
-  saveTeams(fallbackTeams);
-  return fallbackTeams;
+  const teams = getFallbackTeams();
+  saveTeams(teams);
+  return teams;
 };

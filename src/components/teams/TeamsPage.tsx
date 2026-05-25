@@ -86,7 +86,14 @@ export function TeamsPage({
         </Card>
 
         {isLoading && <EmptyState title="Loading leaderboard" message="Tournament data is loading. Team storage remains available while scoring refreshes." />}
-        {!isLoading && players.length > 0 && teams.length > 0 && <Leaderboard summaries={summaries} players={players} />}
+        {!isLoading && players.length > 0 && teams.length > 0 && (
+          <Leaderboard
+            summaries={summaries}
+            players={players}
+            expandedTeamId={expandedTeamId}
+            onExpandedTeamChange={onExpandedTeamChange}
+          />
+        )}
         {!isLoading && players.length > 0 && teams.length === 0 && (
           <EmptyState title="No fantasy teams yet" message="Import the weekly workbook or create a team manually to populate the leaderboard." />
         )}

@@ -25,19 +25,19 @@ export function PlayerPicker({ teams, players, onAddGolfer }: PlayerPickerProps)
   );
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
+    <section className="rounded-2xl border border-slate-200/70 bg-white/82 p-4 shadow-soft backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/78">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Player picker</h2>
+        <h2 className="text-lg font-black">Player picker</h2>
         <Search size={18} className="text-slate-400" />
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_220px]">
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-950"
+          className="rounded-2xl border border-slate-200 bg-white/80 px-3 py-2.5 font-semibold shadow-sm dark:border-white/10 dark:bg-slate-950"
           placeholder="Search golfers"
         />
-        <select value={teamId} onChange={(event) => setTeamId(event.target.value)} className="rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-950">
+        <select value={teamId} onChange={(event) => setTeamId(event.target.value)} className="rounded-2xl border border-slate-200 bg-white/80 px-3 py-2.5 font-semibold shadow-sm dark:border-white/10 dark:bg-slate-950">
           {teams.map((team) => (
             <option key={team.id} value={team.id}>
               {team.name}
@@ -47,14 +47,14 @@ export function PlayerPicker({ teams, players, onAddGolfer }: PlayerPickerProps)
       </div>
       <div className="mt-4 grid max-h-80 gap-2 overflow-auto pr-1">
         {teams.length === 0 ? (
-          <p className="rounded-md bg-slate-100 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">Create a team before adding golfers.</p>
+          <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">Create a team before adding golfers.</p>
         ) : filteredPlayers.length === 0 ? (
-          <p className="rounded-md bg-slate-100 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">No golfers match that search.</p>
+          <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">No golfers match that search.</p>
         ) : (
           filteredPlayers.map((player) => {
             const selected = teams.find((team) => team.id === teamId)?.golferIds.includes(player.id);
             return (
-              <div key={player.id} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-md border border-slate-200 p-3 dark:border-white/10 dark:bg-slate-800/60">
+              <div key={player.id} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-slate-200 bg-white/60 p-3 dark:border-white/10 dark:bg-white/[0.04]">
                 <div>
                   <p className="font-semibold">{player.name}</p>
                   <p className="text-sm text-slate-600 dark:text-slate-400">
@@ -64,7 +64,7 @@ export function PlayerPicker({ teams, players, onAddGolfer }: PlayerPickerProps)
                 <button
                   onClick={() => onAddGolfer(teamId, player.id)}
                   disabled={selected}
-                  className="rounded-md bg-ink p-2 text-white disabled:cursor-not-allowed disabled:bg-stone-300"
+                  className="rounded-full bg-slate-950 p-2 text-white disabled:cursor-not-allowed disabled:bg-stone-300 dark:bg-white dark:text-slate-950"
                   title={selected ? 'Already on team' : 'Add golfer'}
                 >
                   <UserPlus size={18} />

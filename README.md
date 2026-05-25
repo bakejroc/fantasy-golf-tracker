@@ -17,6 +17,8 @@ Fantasy golf tracker built with Vite, React, TypeScript, Tailwind, Vitest, Supab
 - Use a polished dashboard with tabs for Dashboard, Teams, Players, and Upload.
 - Search/sort the individual player leaderboard and open player detail views.
 - Toggle persistent light/dark mode.
+- Use a trading-dashboard style interface with Dashboard, Players, Teams, and Exposure pages.
+- View fantasy exposure based on the uploaded/shared team slate.
 
 ## Run Locally
 
@@ -122,10 +124,10 @@ No auth exists yet. For the small-group MVP, this means anyone with the site can
 
 The app uses tab-style navigation rather than separate routed pages:
 
-- **Dashboard**: tournament summary cards, top 10 players, top 3 fantasy teams, and data status.
-- **Teams**: manual team tools, player picker, fantasy leaderboard, and team cards.
-- **Players**: searchable/sortable individual player leaderboard with click-through detail.
-- **Upload**: weekly DraftKings workbook import and preview flow.
+- **Dashboard**: trading-style hero, real slate metrics, top 10 players, top 3 fantasy teams, risk pulse, and data status.
+- **Players**: searchable/sortable individual player table with fantasy exposure and click-through detail drawer.
+- **Teams**: fantasy leaderboard, collapsible workbook upload, manual team tools, player picker, and team cards.
+- **Exposure**: fantasy exposure table plus an import-ready outright book shell.
 
 Light/dark mode is controlled by the toggle in the top bar and saved in LocalStorage.
 
@@ -147,6 +149,29 @@ Before saving, the app shows a preview with:
 - row warnings
 
 Use **Import lineups** to append imported teams to the current slate, or **Replace current slate** to replace all current teams. Imported golfer names are stored as roster IDs and resolved through the existing player matching system, so ESPN Live and unmatched-player warnings keep working.
+
+## Exposure And Outright Book
+
+The Exposure page calculates **our exposure** from the current fantasy teams:
+
+```text
+player used by matched teams / total teams
+```
+
+Field exposure and leverage are intentionally blank until a real ownership source is added.
+
+The outright book has a typed placeholder model:
+
+```ts
+interface OutrightPosition {
+  playerName: string;
+  backStake: number;
+  priceTaken: number;
+  netResult: number;
+}
+```
+
+Phase 5 does not import betting positions yet; the table is ready for a future Excel/API import.
 
 ## Netlify Functions
 

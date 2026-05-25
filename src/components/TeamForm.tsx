@@ -33,11 +33,11 @@ export function TeamForm({ editingTeam, onCreateTeam, onUpdateTeam, onCancelEdit
   };
 
   return (
-    <form onSubmit={submit} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
+    <form onSubmit={submit} className="rounded-2xl border border-slate-200/70 bg-white/82 p-4 shadow-soft backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/78">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{editingTeam ? 'Edit team' : 'Create team'}</h2>
+        <h2 className="text-lg font-black">{editingTeam ? 'Edit team' : 'Create team'}</h2>
         {editingTeam && (
-          <button type="button" onClick={onCancelEdit} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Cancel edit">
+          <button type="button" onClick={onCancelEdit} className="rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06]" title="Cancel edit">
             <X size={18} />
           </button>
         )}
@@ -48,7 +48,7 @@ export function TeamForm({ editingTeam, onCreateTeam, onUpdateTeam, onCancelEdit
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-950"
+            className="mt-1 w-full rounded-2xl border border-slate-200 bg-white/80 px-3 py-2.5 font-semibold shadow-sm dark:border-white/10 dark:bg-slate-950"
             placeholder="Sunday Sweat"
           />
         </label>
@@ -57,12 +57,12 @@ export function TeamForm({ editingTeam, onCreateTeam, onUpdateTeam, onCancelEdit
           <input
             value={manager}
             onChange={(event) => setManager(event.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-950"
+            className="mt-1 w-full rounded-2xl border border-slate-200 bg-white/80 px-3 py-2.5 font-semibold shadow-sm dark:border-white/10 dark:bg-slate-950"
             placeholder="Jake"
           />
         </label>
       </div>
-      <button className="mt-4 inline-flex items-center gap-2 rounded-md bg-fairway-700 px-4 py-2 font-semibold text-white hover:bg-fairway-900">
+      <button className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-blue-600 px-4 py-2 font-black text-white shadow-glow">
         {editingTeam ? <Save size={18} /> : <Plus size={18} />}
         {editingTeam ? 'Save team' : 'Add team'}
       </button>

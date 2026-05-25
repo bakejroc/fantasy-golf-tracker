@@ -42,6 +42,18 @@
 - Added `docs/supabase-schema.sql` with the proposed Supabase tables.
 - Added repository mapping tests so Supabase rows can round-trip into the existing `FantasyTeam` model.
 
+## Phase 5 Changes
+
+- Reworked the UI into a trading-dashboard style layout inspired by the supplied HTML prototype.
+- Added a sticky top navigation and mobile bottom navigation with Dashboard, Players, Teams, and Exposure pages.
+- Moved workbook upload out of a standalone tab and into the Teams page as a secondary workflow.
+- Added a Dashboard hero with real slate metrics: selections tracked, fantasy teams, matched percentage, and scoring source.
+- Added a risk pulse section powered by real team/player state.
+- Added a Players table with fantasy exposure fields and a polished player details drawer.
+- Added an Exposure page with a fantasy exposure table and an import-ready outright book shell.
+- Added the `OutrightPosition` type for future betting import work.
+- Added pure exposure helpers and tests.
+
 ## Beginner Concepts
 
 ### Adapter Pattern
@@ -111,6 +123,18 @@ If Supabase is not configured, or if a Supabase load/save fails, the app falls b
 ### Phase 4 Limitation
 
 There is still no auth. Supabase storage is shared, but not permissioned. That is acceptable for the small syndicate MVP and should be tightened before a public launch.
+
+### Trading Dashboard UI
+
+The Phase 5 UI borrows the structure and feel of the prototype, but it is implemented as React components with Tailwind classes. That means the app still uses live ESPN/mock data, Supabase/LocalStorage teams, workbook import, and the existing scoring engine instead of static prototype rows.
+
+### Exposure Calculation
+
+Our exposure is calculated from matched fantasy teams. If Rory appears on 6 of 10 teams, his exposure is 60%. Unmatched spreadsheet names are not counted as player exposure because the app does not know which live player they represent yet.
+
+### Outright Book Shell
+
+The outright book is intentionally empty for now. The typed model exists so a future phase can import betting positions from Excel or an API without redesigning the page.
 
 ## Commands To Run
 

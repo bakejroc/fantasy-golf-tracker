@@ -74,3 +74,10 @@ export interface TeamSummary {
   missedCutCount: number;
   withdrawnCount: number;
 }
+
+export interface OutrightPosition {
+  playerName: string;
+  backStake: number;
+  priceTaken: number;
+  netResult: number;
+}

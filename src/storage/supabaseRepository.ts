@@ -5,9 +5,9 @@ import {
   ACTIVE_COMPETITION_ID,
   ACTIVE_COMPETITION_SLUG,
   ACTIVE_SLATE_ID,
-  createLegacySlateOption,
   createSlateIdForTournament,
   getTournamentSourceEventId,
+  isLegacySlateOption,
 } from './slateHelpers';
 import type { SlateOption, StorageStatus, TeamRepository } from './types';
 
@@ -105,11 +105,7 @@ export const mapSupabaseSlateRowsToOptions = (rows: SupabaseSlateRow[]): SlateOp
     isCurrent: row.id === ACTIVE_SLATE_ID || row.is_active,
     source: row.source ?? undefined,
     sourceEventId: row.source_event_id ?? undefined,
-  }));
-
-  if (!options.some((option) => option.id === ACTIVE_SLATE_ID)) {
-    return [createLegacySlateOption(), ...options];
-  }
+  })).filter((option) => !isLegacySlateOption(option));
 
   return options.sort((left, right) => Number(right.isCurrent) - Number(left.isCurrent) || left.label.localeCompare(right.label));
 };

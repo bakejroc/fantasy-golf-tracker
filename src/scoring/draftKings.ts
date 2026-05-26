@@ -6,6 +6,7 @@ export interface PlayerScoreBreakdown {
   total: number;
   holePoints: number;
   placementPoints: number;
+  placementPointsStatus: 'none' | 'projected' | 'final';
   streakBonus: number;
   bogeyFreeBonus: number;
   allRoundsUnder70Bonus: number;
@@ -77,10 +78,27 @@ const hasAllFourRoundsUnder70 = (player: Player): boolean =>
   player.rounds.length >= 4 &&
   player.rounds.slice(0, 4).every((round) => Number.isFinite(round.totalStrokes) && (round.totalStrokes as number) < 70);
 
-export const scorePlayerDraftKings = (player: Player): PlayerScoreBreakdown => {
+export const scorePlayerDraftKings = (player: Player, tournamentStatus: Tournament['status'] = 'live'): PlayerScoreBreakdown => {
+  if (player.status === 'scheduled') {
+    return {
+      playerId: player.id,
+      playerName: player.name,
+      total: 0,
+      holePoints: 0,
+      placementPoints: 0,
+      placementPointsStatus: 'none',
+      streakBonus: 0,
+      bogeyFreeBonus: 0,
+      allRoundsUnder70Bonus: 0,
+      holeInOneBonus: 0,
+    };
+  }
+
   const scoredHoles = player.rounds.flatMap((round) => round.holes);
   const holeScore = scoredHoles.reduce((total, hole) => total + holePoints(hole.par, hole.strokes), 0);
   const placementPoints = player.status === 'withdrawn' ? 0 : getPlacementPoints(player.position);
+  const placementPointsStatus =
+    placementPoints === 0 ? 'none' : tournamentStatus === 'complete' ? 'final' : 'projected';
   const streakBonus = countThreeBirdieStreaks(player) * 3;
   const bogeyFreeBonus = isBogeyFreeRound(player) * 3;
   const allRoundsUnder70Bonus = hasAllFourRoundsUnder70(player) ? 5 : 0;
@@ -93,6 +111,7 @@ export const scorePlayerDraftKings = (player: Player): PlayerScoreBreakdown => {
     total,
     holePoints: holeScore,
     placementPoints,
+    placementPointsStatus,
     streakBonus,
     bogeyFreeBonus,
     allRoundsUnder70Bonus,
@@ -105,7 +124,7 @@ export const scoreTeamDraftKings = (team: FantasyTeam, tournament: Tournament): 
   return team.golferIds
     .map((playerId) => playersById.get(playerId))
     .filter((player): player is Player => Boolean(player))
-    .map(scorePlayerDraftKings);
+    .map((player) => scorePlayerDraftKings(player, tournament.status));
 };
 
 export const getTeamTotalDraftKings = (team: FantasyTeam, tournament: Tournament): number =>

@@ -25,6 +25,14 @@ export interface EspnCompetitor {
   id?: string;
   order?: number;
   score?: string;
+  teeTime?: string;
+  teeTimeDisplay?: string;
+  startTee?: number;
+  startHole?: number;
+  groupId?: string;
+  group?: {
+    id?: string;
+  };
   athlete?: {
     id?: string;
     fullName?: string;

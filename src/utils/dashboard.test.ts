@@ -23,8 +23,8 @@ describe('dashboard helpers', () => {
 
   it('selects top teams and counts unmatched roster slots', () => {
     const summaries = [
-      { team: { id: '1', name: 'A', manager: 'A', golferIds: [], createdAt: '', updatedAt: '' }, matchedGolferIds: [], unmatchedRosterIds: ['x'], totalPoints: 10, activeCount: 0, madeCutCount: 0, missedCutCount: 0, withdrawnCount: 0 },
-      { team: { id: '2', name: 'B', manager: 'B', golferIds: [], createdAt: '', updatedAt: '' }, matchedGolferIds: [], unmatchedRosterIds: ['y', 'z'], totalPoints: 8, activeCount: 0, madeCutCount: 0, missedCutCount: 0, withdrawnCount: 0 },
+      { team: { id: '1', name: 'A', manager: 'A', golferIds: [], createdAt: '', updatedAt: '' }, matchedGolferIds: [], unmatchedRosterIds: ['x'], totalPoints: 10, scheduledCount: 0, activeCount: 0, madeCutCount: 0, missedCutCount: 0, withdrawnCount: 0 },
+      { team: { id: '2', name: 'B', manager: 'B', golferIds: [], createdAt: '', updatedAt: '' }, matchedGolferIds: [], unmatchedRosterIds: ['y', 'z'], totalPoints: 8, scheduledCount: 0, activeCount: 0, madeCutCount: 0, missedCutCount: 0, withdrawnCount: 0 },
     ] satisfies TeamSummary[];
 
     expect(getTopTeams(summaries, 1)).toHaveLength(1);

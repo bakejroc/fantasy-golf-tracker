@@ -20,10 +20,15 @@ export const createSlateOptionLabel = (option: Pick<SlateOption, 'label' | 'sour
 
 export const createLegacySlateOption = (): SlateOption => ({
   id: ACTIVE_SLATE_ID,
-  label: 'Current Slate',
-  detail: 'Legacy shared slate',
+  label: 'Local Browser Slate',
+  detail: 'Local fallback slate',
   isCurrent: true,
 });
+
+export const isLegacySlateOption = (option: Pick<SlateOption, 'id'>): boolean => option.id === ACTIVE_SLATE_ID;
+
+export const getPreferredSlateId = (options: SlateOption[], fallbackId = ACTIVE_SLATE_ID): string =>
+  options.find((option) => !isLegacySlateOption(option))?.id ?? fallbackId;
 
 export const tournamentToSlateOption = (tournament: Tournament, source: DataSourceName): SlateOption => {
   const sourceEventId = getTournamentSourceEventId(tournament, source);

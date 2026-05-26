@@ -59,8 +59,8 @@
 - Added tournament-aware slate metadata so Supabase can store teams by selected tournament slate.
 - Added a Slate selector to the Data Status panel.
 - Refactored the team repository so Supabase can list slates, create/reuse a slate for the current ESPN tournament, and load/save teams by slate ID.
-- Kept LocalStorage fallback intentionally simple with one local current slate.
-- Preserved the legacy `Current Slate` so existing Supabase teams remain valid.
+- Kept LocalStorage fallback intentionally simple with one local browser slate.
+- Hid the legacy `Current Slate` from the normal selector while leaving the old Supabase row intact.
 - Added tests for slate helper functions and Supabase slate row mapping.
 - Updated the Supabase schema doc with nullable slate metadata columns.
 
@@ -148,7 +148,7 @@ The outright book is intentionally empty for now. The typed model exists so a fu
 
 ### Tournament-Aware Slate
 
-A slate is the set of fantasy teams for a specific contest context. In Phase 6, Supabase can store a slate for the current ESPN tournament while still keeping the original shared `Current Slate`. The app does not scrape historical ESPN tournaments yet; it only creates tournament slates from currently available ESPN event metadata.
+A slate is the set of fantasy teams for a specific contest context. In Phase 6, Supabase can store a slate for the current ESPN tournament and the UI now prefers tournament-named slates. The old shared `Current Slate` remains in the database as legacy data, but it is hidden from the normal selector to avoid confusing last week's teams with this week's tournament.
 
 ### Nullable Migration
 
@@ -157,6 +157,14 @@ The Phase 6 Supabase columns are nullable. That matters because the existing `Cu
 ### Shared Slate Safety
 
 The dashboard demo reset is disabled when Supabase shared storage is active. In a shared app, one browser can overwrite what everyone sees, so destructive demo tools need stronger protection than they do in LocalStorage-only mode.
+
+### Scheduled Players And Projected Placement
+
+Golf leaderboards can list players before they tee off. Those players now use a `scheduled` status and score zero until they start. During a live tournament, leaderboard position points are still included but labeled as projected, because final DraftKings placement points are not locked until the tournament is complete.
+
+### Tee Time Data
+
+The player model can now carry tee time, start tee, group id, and round status fields. The Players page shows a tee-time panel only when the selected source provides those fields. This keeps the UI honest: unavailable data gets a clear empty state rather than fake groupings.
 
 ## Commands To Run
 

@@ -35,4 +35,44 @@ describe('ESPN leaderboard normalization', () => {
     expect(tournament.players.find((player) => player.id === 'zach-bauchou')?.status).toBe('missed-cut');
     expect(tournament.players.find((player) => player.id === 'lucas-glover')?.status).toBe('withdrawn');
   });
+
+  it('maps future tournaments and not-started players as scheduled', () => {
+    const scheduledTournament = normalizeEspnScoreboard(
+      {
+        events: [
+          {
+            id: '401-test',
+            name: 'Future Invitational',
+            date: '2026-06-01T12:00:00.000Z',
+            competitions: [
+              {
+                id: '401-test',
+                competitors: [
+                  {
+                    id: '1',
+                    order: 1,
+                    score: '--',
+                    teeTime: '8:10 AM',
+                    startTee: 10,
+                    athlete: { id: '1', displayName: 'Future Player', flag: { alt: 'USA' } },
+                    linescores: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      '2026-05-31T12:00:00.000Z',
+    );
+
+    expect(scheduledTournament.status).toBe('scheduled');
+    expect(scheduledTournament.players[0]).toMatchObject({
+      status: 'scheduled',
+      position: undefined,
+      teeTime: '8:10 AM',
+      startTee: 10,
+      roundStatus: 'scheduled',
+    });
+  });
 });

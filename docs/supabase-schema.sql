@@ -58,6 +58,13 @@ alter table public.slates
 create index if not exists slates_source_event_idx
   on public.slates (source, source_event_id);
 
+-- Optional admin cleanup:
+-- Phase 6 hides the original generic current slate from the app UI.
+-- Do not run this unless you intentionally want to remove that legacy slate and its teams.
+--
+-- delete from public.slates
+-- where id = 'fantasy-golf-tracker-current-slate';
+
 -- Phase 4 setup note:
 -- If Row Level Security is disabled, the anon key can read/write these tables.
 -- If you enable RLS before auth exists, use temporary permissive policies like below.

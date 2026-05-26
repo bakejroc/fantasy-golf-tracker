@@ -102,8 +102,8 @@ describe('Supabase team repository mapping', () => {
     });
   });
 
-  it('preserves legacy slate rows with missing tournament metadata', () => {
-    const [option] = mapSupabaseSlateRowsToOptions([
+  it('hides legacy current slate rows from normal tournament options', () => {
+    const options = mapSupabaseSlateRowsToOptions([
       {
         id: 'fantasy-golf-tracker-current-slate',
         competition_id: 'fantasy-golf-tracker-default',
@@ -119,10 +119,6 @@ describe('Supabase team repository mapping', () => {
       },
     ]);
 
-    expect(option).toMatchObject({
-      id: 'fantasy-golf-tracker-current-slate',
-      label: 'Current Slate',
-      isCurrent: true,
-    });
+    expect(options).toEqual([]);
   });
 });

@@ -87,4 +87,20 @@ describe('DraftKings golf scoring', () => {
 
     expect(scorePlayerDraftKings(player).placementPoints).toBe(0);
   });
+
+  it('scores scheduled players as zero before they start', () => {
+    const player = basePlayer({ status: 'scheduled', position: 1, rounds: [] });
+    const score = scorePlayerDraftKings(player, 'scheduled');
+
+    expect(score.total).toBe(0);
+    expect(score.placementPoints).toBe(0);
+    expect(score.placementPointsStatus).toBe('none');
+  });
+
+  it('marks live placement points as projected and completed placement points as final', () => {
+    const player = basePlayer({ status: 'active', position: 1 });
+
+    expect(scorePlayerDraftKings(player, 'live').placementPointsStatus).toBe('projected');
+    expect(scorePlayerDraftKings(player, 'complete').placementPointsStatus).toBe('final');
+  });
 });

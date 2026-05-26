@@ -47,6 +47,7 @@ const summary = (id: string, golferIds: string[], matchedGolferIds: string[], un
   matchedGolferIds,
   unmatchedRosterIds,
   totalPoints: 0,
+  scheduledCount: 0,
   activeCount: 0,
   madeCutCount: 0,
   missedCutCount: 0,

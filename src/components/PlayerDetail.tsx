@@ -38,7 +38,9 @@ export function PlayerDetail({ player, onClose }: PlayerDetailProps) {
               <p className="text-2xl font-black">{formatPoints(score.holePoints)}</p>
             </div>
             <div className="rounded-md bg-slate-100 p-3 dark:bg-slate-800">
-              <p className="text-xs uppercase text-slate-500 dark:text-slate-400">Placement</p>
+              <p className="text-xs uppercase text-slate-500 dark:text-slate-400">
+                {score.placementPointsStatus === 'projected' ? 'Projected placement' : 'Placement'}
+              </p>
               <p className="text-2xl font-black">{formatPoints(score.placementPoints)}</p>
             </div>
             <div className="rounded-md bg-slate-100 p-3 dark:bg-slate-800">

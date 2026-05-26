@@ -41,9 +41,10 @@ export function DashboardPage({
 }: DashboardPageProps) {
   const players = tournament?.players ?? [];
   const pulse = getExposurePulse(players, summaries);
-  const topPlayers = getPlayerLeaderboardRows(players).slice(0, 10);
+  const topPlayers = getPlayerLeaderboardRows(players, 'position', tournament?.status ?? 'live').slice(0, 10);
   const topTeams = getTopTeams(summaries, 3);
   const activeCount = players.filter((player) => player.status === 'active').length;
+  const scheduledCount = players.filter((player) => player.status === 'scheduled').length;
 
   return (
     <div className="grid gap-5">
@@ -106,7 +107,7 @@ export function DashboardPage({
                   <div className="min-w-0">
                     <p className="truncate font-black">{summary.team.name}</p>
                     <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                      {summary.team.manager} / {summary.madeCutCount} made / {summary.missedCutCount} missed
+                      {summary.team.manager} / {summary.scheduledCount} scheduled / {summary.madeCutCount} made / {summary.missedCutCount} missed
                     </p>
                   </div>
                 </div>
@@ -137,7 +138,9 @@ export function DashboardPage({
                 <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Players loaded</p>
               </div>
               <p className="mt-1 text-sm font-black">{players.length}</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">{activeCount} active</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {activeCount} active / {scheduledCount} scheduled
+              </p>
             </Card>
             <Card className="rounded-xl p-2.5">
               <div className="flex items-center gap-1.5">

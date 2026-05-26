@@ -10,7 +10,7 @@ const asNumber = (value: unknown): number | undefined => {
 };
 
 const asStatus = (value: unknown): Player['status'] => {
-  if (value === 'made-cut' || value === 'missed-cut' || value === 'withdrawn' || value === 'active') return value;
+  if (value === 'scheduled' || value === 'made-cut' || value === 'missed-cut' || value === 'withdrawn' || value === 'active') return value;
   return 'active';
 };
 

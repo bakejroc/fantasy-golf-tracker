@@ -1,4 +1,4 @@
-import type { EspnCompetitor, EspnHoleScore, EspnRoundScore, EspnScoreboardResponse } from './espnTypes';
+import type { EspnCompetition, EspnCompetitor, EspnEvent, EspnHoleScore, EspnRoundScore, EspnScoreboardResponse } from './espnTypes';
 import type { HoleResult, Player, PlayerStatus, RoundResult, Tournament } from './types';
 import { slugifyName } from '../utils/playerMatching';
 
@@ -15,15 +15,44 @@ const parseScoreToPar = (value: unknown): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
-const getStatus = (competitor: EspnCompetitor, rounds: RoundResult[]): PlayerStatus => {
+const parseDate = (value?: string): number | undefined => {
+  if (!value) return undefined;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+const getTournamentStatus = (event: EspnEvent, competition: EspnCompetition, fetchedAt: string): Tournament['status'] => {
+  const now = parseDate(fetchedAt) ?? Date.now();
+  const startsAt = parseDate(event.date ?? competition.date);
+  const endsAt = parseDate(event.endDate ?? competition.endDate);
+
+  if (startsAt && now < startsAt) return 'scheduled';
+  if (endsAt && now > endsAt) return 'complete';
+  return 'live';
+};
+
+const getStatus = (competitor: EspnCompetitor, rounds: RoundResult[], tournamentStatus: Tournament['status']): PlayerStatus => {
   const score = competitor.score?.trim().toUpperCase();
   if (score === 'WD') return 'withdrawn';
   if (score === 'CUT') return 'missed-cut';
+  if (tournamentStatus === 'scheduled') return 'scheduled';
 
+  const completedHoleCount = rounds.reduce((total, round) => total + round.holes.length, 0);
+  if (completedHoleCount === 0 && parseScoreToPar(competitor.score) === undefined) return 'scheduled';
   const latestRound = [...rounds].reverse().find((round) => round.holes.length > 0);
   if (latestRound && latestRound.holes.length < 18) return 'active';
+  if (tournamentStatus === 'complete') return 'made-cut';
   return rounds.length >= 2 ? 'made-cut' : 'active';
 };
+
+const getRoundStatus = (status: PlayerStatus, thru: number | 'F'): Player['roundStatus'] => {
+  if (status === 'scheduled') return 'scheduled';
+  if (status === 'active') return 'live';
+  if (thru === 'F') return 'complete';
+  return undefined;
+};
+
+const parseStartTee = (value?: number): 1 | 10 | undefined => (value === 1 || value === 10 ? value : undefined);
 
 const inferHolePar = (hole: EspnHoleScore): number => {
   const strokes = hole.value;
@@ -55,7 +84,7 @@ const normalizeRound = (round: EspnRoundScore): RoundResult => {
   };
 };
 
-const normalizeCompetitor = (competitor: EspnCompetitor): Player | undefined => {
+const normalizeCompetitor = (competitor: EspnCompetitor, tournamentStatus: Tournament['status']): Player | undefined => {
   const name = competitor.athlete?.displayName ?? competitor.athlete?.fullName;
   if (!name) return undefined;
 
@@ -64,6 +93,8 @@ const normalizeCompetitor = (competitor: EspnCompetitor): Player | undefined => 
     .map(normalizeRound);
   const espnId = competitor.athlete?.id ?? competitor.id;
   const latestRound = rounds[rounds.length - 1];
+  const thru = latestRound?.holes.length === 18 ? 'F' : latestRound?.holes.length ?? 0;
+  const status = getStatus(competitor, rounds, tournamentStatus);
 
   return {
     id: slugifyName(name),
@@ -71,10 +102,14 @@ const normalizeCompetitor = (competitor: EspnCompetitor): Player | undefined => 
     country: competitor.athlete?.flag?.alt ?? 'Unknown',
     sourceIds: espnId ? { espn: espnId } : undefined,
     aliases: competitor.athlete?.shortName ? [competitor.athlete.shortName] : undefined,
-    position: competitor.order,
+    position: status === 'scheduled' ? undefined : competitor.order,
     scoreToPar: parseScoreToPar(competitor.score),
-    thru: latestRound?.holes.length === 18 ? 'F' : latestRound?.holes.length ?? 0,
-    status: getStatus(competitor, rounds),
+    thru,
+    status,
+    teeTime: competitor.teeTimeDisplay ?? competitor.teeTime,
+    startTee: parseStartTee(competitor.startTee ?? competitor.startHole),
+    groupId: competitor.groupId ?? competitor.group?.id,
+    roundStatus: getRoundStatus(status, thru),
     rounds,
   };
 };
@@ -86,9 +121,10 @@ export const normalizeEspnScoreboard = (payload: EspnScoreboardResponse, fetched
   if (!event || !competition) {
     throw new Error('ESPN response did not include a golf event leaderboard.');
   }
+  const tournamentStatus = getTournamentStatus(event, competition, fetchedAt);
 
   const players = (competition.competitors ?? [])
-    .map(normalizeCompetitor)
+    .map((competitor) => normalizeCompetitor(competitor, tournamentStatus))
     .filter((player): player is Player => Boolean(player));
 
   if (players.length === 0) {
@@ -101,7 +137,7 @@ export const normalizeEspnScoreboard = (payload: EspnScoreboardResponse, fetched
     course: 'ESPN PGA leaderboard',
     location: 'Live PGA Tour data',
     currentRound: Math.max(1, ...players.flatMap((player) => player.rounds.map((round) => round.round))),
-    status: 'live',
+    status: tournamentStatus,
     startsAt: event.date ?? competition.date ?? payload.day?.date ?? fetchedAt,
     updatedAt: fetchedAt,
     players,

@@ -137,12 +137,19 @@ Light/dark mode is controlled by the toggle in the top bar and saved in LocalSto
 
 The Data Status panel includes a **Slate** selector.
 
-- **Current Slate** preserves the original shared slate.
-- ESPN tournament slates are created/reused from the current ESPN event metadata.
-- Saved Supabase slates can be selected later to review or update that slate.
-- LocalStorage fallback intentionally remains simple and uses the single local current slate.
+- ESPN tournament slates are created/reused from the current ESPN event metadata and are preferred in the selector.
+- The old `fantasy-golf-tracker-current-slate` row is treated as legacy data and hidden from the normal tournament dropdown.
+- Saved Supabase tournament slates can be selected later to review or update that slate.
+- LocalStorage fallback intentionally remains simple and uses one `Local Browser Slate`.
 
 Workbook imports, manual team edits, player picker changes, and replace/append actions all save to the currently selected slate.
+
+### Scoring Status Notes
+
+- Scheduled players score `0` until they start.
+- Live placement points are included but shown as projected placement points.
+- Placement points become final when the normalized tournament status is `complete`.
+- Tee times/groups are shown only when the selected data source exposes those fields; the app does not fake tee-time data.
 
 ## Weekly Lineup Upload
 

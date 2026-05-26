@@ -1,6 +1,6 @@
 import { ChevronDown, FileSpreadsheet, PlusCircle, UploadCloud } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { DataSourceName, FantasyTeam, Player, TeamSummary } from '../../data/types';
+import type { DataSourceName, FantasyTeam, Player, TeamSummary, Tournament } from '../../data/types';
 import { Leaderboard } from '../Leaderboard';
 import { LineupImportPanel } from '../LineupImportPanel';
 import { PlayerPicker } from '../PlayerPicker';
@@ -16,6 +16,7 @@ interface TeamsPageProps {
   selectedSource: DataSourceName;
   editingTeam?: FantasyTeam;
   expandedTeamId?: string;
+  tournamentStatus: Tournament['status'];
   isLoading: boolean;
   dataStatusPanel: ReactNode;
   onCreateTeam: (name: string, manager: string) => void;
@@ -37,6 +38,7 @@ export function TeamsPage({
   selectedSource,
   editingTeam,
   expandedTeamId,
+  tournamentStatus,
   isLoading,
   dataStatusPanel,
   onCreateTeam,
@@ -90,6 +92,7 @@ export function TeamsPage({
           <Leaderboard
             summaries={summaries}
             players={players}
+            tournamentStatus={tournamentStatus}
             expandedTeamId={expandedTeamId}
             onExpandedTeamChange={onExpandedTeamChange}
           />
@@ -142,6 +145,7 @@ export function TeamsPage({
             teams={teams}
             players={players}
             sourceName={selectedSource}
+            tournamentStatus={tournamentStatus}
             onEditTeam={onEditTeam}
             expandedTeamId={expandedTeamId}
             onExpandedTeamChange={onExpandedTeamChange}

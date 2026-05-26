@@ -1,4 +1,4 @@
-import type { Player, TeamSummary } from '../data/types';
+import type { Player, TeamSummary, Tournament } from '../data/types';
 import { scorePlayerDraftKings } from '../scoring/draftKings';
 
 export type PlayerSortKey = 'position' | 'score' | 'dkPoints' | 'status' | 'name';
@@ -11,11 +11,15 @@ export interface PlayerLeaderboardRow {
 const safePosition = (player: Player): number => player.position ?? 999;
 const safeScore = (player: Player): number => player.scoreToPar ?? 999;
 
-export const getPlayerLeaderboardRows = (players: Player[], sortKey: PlayerSortKey = 'position'): PlayerLeaderboardRow[] =>
+export const getPlayerLeaderboardRows = (
+  players: Player[],
+  sortKey: PlayerSortKey = 'position',
+  tournamentStatus: Tournament['status'] = 'live',
+): PlayerLeaderboardRow[] =>
   players
     .map((player) => ({
       player,
-      dkPoints: scorePlayerDraftKings(player).total,
+      dkPoints: scorePlayerDraftKings(player, tournamentStatus).total,
     }))
     .sort((left, right) => {
       if (sortKey === 'dkPoints') return right.dkPoints - left.dkPoints;

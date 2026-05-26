@@ -111,7 +111,7 @@ export function DataStatusPanel({
         <div>
           <dt className="font-black text-slate-700 dark:text-slate-200">Selected slate</dt>
           <dd className="text-slate-600 dark:text-slate-400">
-            {displayedSlateOptions.find((option) => option.id === selectedSlateId)?.detail ?? 'Current slate'}
+            {displayedSlateOptions.find((option) => option.id === selectedSlateId)?.detail ?? 'Selected tournament slate'}
           </dd>
         </div>
       </dl>

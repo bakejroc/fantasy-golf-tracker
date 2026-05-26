@@ -10,7 +10,7 @@ import { mockSource } from '../data/sources/mockSource';
 import type { DataSourceName, FantasyTeam, OutrightPosition, Player, TeamSummary, Tournament, TournamentSource } from '../data/types';
 import { getTeamTotalDraftKings } from '../scoring/draftKings';
 import { createLocalStorageRepository, createLocalStorageStatus } from '../storage/localStorageRepository';
-import { ACTIVE_SLATE_ID } from '../storage/slateHelpers';
+import { ACTIVE_SLATE_ID, getPreferredSlateId } from '../storage/slateHelpers';
 import { createTeam } from '../storage/teamFactory';
 import { createTeamRepository } from '../storage/teamRepository';
 import type { SlateOption } from '../storage/types';
@@ -35,13 +35,14 @@ const countStatuses = (team: FantasyTeam, playersById: Map<string, Player>) =>
     (counts, playerId) => {
       const player = playersById.get(playerId);
       if (!player) return counts;
+      if (player.status === 'scheduled') counts.scheduledCount += 1;
       if (player.status === 'active') counts.activeCount += 1;
       if (player.status === 'made-cut') counts.madeCutCount += 1;
       if (player.status === 'missed-cut') counts.missedCutCount += 1;
       if (player.status === 'withdrawn') counts.withdrawnCount += 1;
       return counts;
     },
-    { activeCount: 0, madeCutCount: 0, missedCutCount: 0, withdrawnCount: 0 },
+    { scheduledCount: 0, activeCount: 0, madeCutCount: 0, missedCutCount: 0, withdrawnCount: 0 },
   );
 
 export default function App() {
@@ -64,6 +65,7 @@ export default function App() {
   const [lastSuccessfulLoadAt, setLastSuccessfulLoadAt] = useState<string>();
   const hasLoadedTeams = useRef(false);
   const isLoadingSlateTeams = useRef(false);
+  const hasUserSelectedSlate = useRef(false);
 
   const source = sources[selectedSource];
 
@@ -101,7 +103,7 @@ export default function App() {
     const loadInitialTeams = async () => {
       try {
         const options = await repository.listSlates();
-        const initialSlateId = options.some((option) => option.id === ACTIVE_SLATE_ID) ? ACTIVE_SLATE_ID : options[0]?.id ?? ACTIVE_SLATE_ID;
+        const initialSlateId = getPreferredSlateId(options);
         const loadedTeams = await repository.loadTeams(initialSlateId);
         if (!isActive) return;
         setSlateOptions(options);
@@ -202,7 +204,12 @@ export default function App() {
         if (!isActive) return;
         setSlateOptions((currentOptions) => {
           const withoutDuplicate = currentOptions.filter((currentOption) => currentOption.id !== option.id);
-          return [...withoutDuplicate, option];
+          return [option, ...withoutDuplicate];
+        });
+        setSelectedSlateId((currentSlateId) => {
+          if (hasUserSelectedSlate.current && currentSlateId !== ACTIVE_SLATE_ID) return currentSlateId;
+          if (currentSlateId !== option.id) isLoadingSlateTeams.current = true;
+          return option.id;
         });
       })
       .catch((caughtError) => {
@@ -328,6 +335,7 @@ export default function App() {
 
   const handleSlateChange = (slateId: string) => {
     if (slateId === selectedSlateId) return;
+    hasUserSelectedSlate.current = true;
     isLoadingSlateTeams.current = true;
     setSelectedSlateId(slateId);
   };
@@ -384,6 +392,7 @@ export default function App() {
           selectedSource={selectedSource}
           editingTeam={editingTeam}
           expandedTeamId={expandedTeamId}
+          tournamentStatus={tournament?.status ?? 'live'}
           isLoading={isLoading}
           dataStatusPanel={dataStatusPanel}
           onCreateTeam={handleCreateTeam}
@@ -399,7 +408,7 @@ export default function App() {
         />
       )}
 
-      {activeTab === 'players' && <PlayersPage players={tournament?.players ?? []} summaries={summaries} />}
+      {activeTab === 'players' && <PlayersPage players={tournament?.players ?? []} summaries={summaries} tournamentStatus={tournament?.status ?? 'live'} />}
 
       {activeTab === 'exposure' && <ExposurePage players={tournament?.players ?? []} summaries={summaries} outrightPositions={outrightPositions} />}
     </AppShell>

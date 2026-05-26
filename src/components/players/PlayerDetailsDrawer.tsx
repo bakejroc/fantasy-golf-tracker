@@ -45,7 +45,8 @@ export function PlayerDetailsDrawer({ player, onClose }: PlayerDetailsDrawerProp
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
               <p className="text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Scoring mix</p>
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                Holes {formatPoints(score.holePoints)} / Place {formatPoints(score.placementPoints)} / Bonus{' '}
+                Holes {formatPoints(score.holePoints)} / {score.placementPointsStatus === 'projected' ? 'Projected place' : 'Place'}{' '}
+                {formatPoints(score.placementPoints)} / Bonus{' '}
                 {formatPoints(score.streakBonus + score.bogeyFreeBonus + score.allRoundsUnder70Bonus + score.holeInOneBonus)}
               </p>
             </div>

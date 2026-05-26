@@ -1,4 +1,5 @@
-export type PlayerStatus = 'active' | 'made-cut' | 'missed-cut' | 'withdrawn';
+export type PlayerStatus = 'scheduled' | 'active' | 'made-cut' | 'missed-cut' | 'withdrawn';
+export type RoundStatus = 'scheduled' | 'live' | 'complete';
 
 export type DataSourceName = 'mock' | 'pga-tour' | 'espn';
 
@@ -28,6 +29,9 @@ export interface Player {
   thru: number | 'F';
   status: PlayerStatus;
   teeTime?: string;
+  startTee?: 1 | 10;
+  groupId?: string;
+  roundStatus?: RoundStatus;
   rounds: RoundResult[];
 }
 
@@ -69,6 +73,7 @@ export interface TeamSummary {
   matchedGolferIds: string[];
   unmatchedRosterIds: string[];
   totalPoints: number;
+  scheduledCount: number;
   activeCount: number;
   madeCutCount: number;
   missedCutCount: number;

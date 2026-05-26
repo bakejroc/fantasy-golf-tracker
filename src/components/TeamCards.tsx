@@ -1,5 +1,5 @@
 import { ChevronDown, Edit3, Trash2, UserMinus } from 'lucide-react';
-import type { DataSourceName, FantasyTeam, Player } from '../data/types';
+import type { DataSourceName, FantasyTeam, Player, Tournament } from '../data/types';
 import { scoreTeamDraftKings } from '../scoring/draftKings';
 import { formatPoints, formatScoreToPar, formatStatus, statusClassName } from '../utils/formatting';
 import { displayRosterName, getMatchedGolferIds, matchTeamRoster } from '../utils/playerMatching';
@@ -8,6 +8,7 @@ interface TeamCardsProps {
   teams: FantasyTeam[];
   players: Player[];
   sourceName: DataSourceName;
+  tournamentStatus: Tournament['status'];
   expandedTeamId?: string;
   onExpandedTeamChange: (teamId?: string) => void;
   onEditTeam: (team: FantasyTeam) => void;
@@ -15,8 +16,8 @@ interface TeamCardsProps {
   onRemoveGolfer: (teamId: string, playerId: string) => void;
 }
 
-export function TeamCards({ teams, players, sourceName, expandedTeamId, onExpandedTeamChange, onEditTeam, onDeleteTeam, onRemoveGolfer }: TeamCardsProps) {
-  const fakeTournament = { id: '', name: '', course: '', location: '', currentRound: 1, status: 'live' as const, startsAt: '', updatedAt: '', players };
+export function TeamCards({ teams, players, sourceName, tournamentStatus, expandedTeamId, onExpandedTeamChange, onEditTeam, onDeleteTeam, onRemoveGolfer }: TeamCardsProps) {
+  const fakeTournament = { id: '', name: '', course: '', location: '', currentRound: 1, status: tournamentStatus, startsAt: '', updatedAt: '', players };
 
   if (teams.length === 0) {
     return <p className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-6 text-center text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">No fantasy teams yet. Create one to start tracking the syndicate board.</p>;
@@ -83,7 +84,9 @@ export function TeamCards({ teams, players, sourceName, expandedTeamId, onExpand
                           <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                             <span className={`rounded-full px-2 py-1 font-semibold ${statusClassName(player.status)}`}>{formatStatus(player.status)}</span>
                             <span className="rounded-full bg-slate-100 px-2 py-1 dark:bg-white/[0.06]">Holes {formatPoints(score.holePoints)}</span>
-                            <span className="rounded-full bg-slate-100 px-2 py-1 dark:bg-white/[0.06]">Place {formatPoints(score.placementPoints)}</span>
+                            <span className="rounded-full bg-slate-100 px-2 py-1 dark:bg-white/[0.06]">
+                              {score.placementPointsStatus === 'projected' ? 'Projected place' : 'Place'} {formatPoints(score.placementPoints)}
+                            </span>
                             <span className="rounded-full bg-slate-100 px-2 py-1 dark:bg-white/[0.06]">Bonus {formatPoints(score.streakBonus + score.bogeyFreeBonus + score.allRoundsUnder70Bonus + score.holeInOneBonus)}</span>
                           </div>
                         </div>

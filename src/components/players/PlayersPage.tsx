@@ -1,6 +1,6 @@
-import { Search } from 'lucide-react';
+import { Clock3, Search, Star } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
-import type { Player, TeamSummary } from '../../data/types';
+import type { Player, TeamSummary, Tournament } from '../../data/types';
 import { getPlayerLeaderboardRows, type PlayerSortKey } from '../../utils/dashboard';
 import { getPlayerExposureRows } from '../../utils/exposure';
 import { formatPoints, formatScoreToPar, formatStatus, statusClassName } from '../../utils/formatting';
@@ -12,6 +12,7 @@ import { PlayerScorecard } from './PlayerScorecard';
 interface PlayersPageProps {
   players: Player[];
   summaries: TeamSummary[];
+  tournamentStatus: Tournament['status'];
 }
 
 const initials = (name: string): string =>
@@ -22,7 +23,7 @@ const initials = (name: string): string =>
     .slice(0, 2)
     .toUpperCase();
 
-export function PlayersPage({ players, summaries }: PlayersPageProps) {
+export function PlayersPage({ players, summaries, tournamentStatus }: PlayersPageProps) {
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<PlayerSortKey>('position');
   const [expandedPlayerId, setExpandedPlayerId] = useState<string>();
@@ -31,17 +32,79 @@ export function PlayersPage({ players, summaries }: PlayersPageProps) {
     () => new Map(getPlayerExposureRows(players, summaries).map((row) => [row.player.id, row])),
     [players, summaries],
   );
+  const trackedPlayerIds = useMemo(() => new Set(summaries.flatMap((summary) => summary.matchedGolferIds)), [summaries]);
+  const teeTimeGroups = useMemo(() => {
+    const groups = new Map<string, Player[]>();
+    for (const player of players) {
+      if (!player.teeTime) continue;
+      groups.set(player.teeTime, [...(groups.get(player.teeTime) ?? []), player]);
+    }
+
+    return Array.from(groups.entries())
+      .map(([teeTime, groupPlayers]) => ({
+        teeTime,
+        players: groupPlayers.sort((left, right) => {
+          const leftTracked = trackedPlayerIds.has(left.id) ? 0 : 1;
+          const rightTracked = trackedPlayerIds.has(right.id) ? 0 : 1;
+          return leftTracked - rightTracked || left.name.localeCompare(right.name);
+        }),
+      }))
+      .sort((left, right) => {
+        const leftTracked = left.players.some((player) => trackedPlayerIds.has(player.id)) ? 0 : 1;
+        const rightTracked = right.players.some((player) => trackedPlayerIds.has(player.id)) ? 0 : 1;
+        return leftTracked - rightTracked || left.teeTime.localeCompare(right.teeTime);
+      });
+  }, [players, trackedPlayerIds]);
 
   const rows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return getPlayerLeaderboardRows(players, sortKey).filter((row) => {
+    return getPlayerLeaderboardRows(players, sortKey, tournamentStatus).filter((row) => {
       if (!normalizedQuery) return true;
       return `${row.player.name} ${row.player.country} ${row.player.status}`.toLowerCase().includes(normalizedQuery);
     });
-  }, [players, query, sortKey]);
+  }, [players, query, sortKey, tournamentStatus]);
 
   return (
     <>
+      <Card>
+        <div className="flex items-center gap-2 border-b border-slate-200/70 p-5 dark:border-white/10">
+          <Clock3 size={18} className="text-emerald-500" />
+          <div>
+            <h2 className="text-lg font-black">Tee times and groups</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Tracked fantasy players appear first when tee time data is available from the selected source.
+            </p>
+          </div>
+        </div>
+        {teeTimeGroups.length === 0 ? (
+          <div className="p-5">
+            <EmptyState title="Tee times unavailable" message="ESPN has not exposed tee time or group fields in the normalized response for this tournament yet." />
+          </div>
+        ) : (
+          <div className="flex gap-3 overflow-x-auto p-5">
+            {teeTimeGroups.map((group) => (
+              <section key={group.teeTime} className="min-w-[260px] rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">Tee time</p>
+                <h3 className="mt-1 text-lg font-black">{group.teeTime}</h3>
+                <div className="mt-3 grid gap-2">
+                  {group.players.map((player) => (
+                    <div key={player.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-950/60">
+                      <span>
+                        <span className="block text-sm font-black">{player.name}</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          {player.startTee ? `Tee ${player.startTee}` : 'Start tee TBC'}
+                          {player.groupId ? ` / Group ${player.groupId}` : ''}
+                        </span>
+                      </span>
+                      {trackedPlayerIds.has(player.id) && <Star size={15} className="fill-amber-400 text-amber-400" />}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+      </Card>
       <Card>
         <div className="flex flex-col gap-4 border-b border-slate-200/70 p-5 dark:border-white/10 lg:flex-row lg:items-center lg:justify-between">
           <div>

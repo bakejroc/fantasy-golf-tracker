@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Tournament } from '../data/types';
-import { createSlateIdForTournament, createSlateOptionLabel, tournamentToSlateOption } from './slateHelpers';
+import { createLegacySlateOption, createSlateIdForTournament, createSlateOptionLabel, getPreferredSlateId, tournamentToSlateOption } from './slateHelpers';
 
 const tournament: Tournament = {
   id: '401703485',
@@ -32,9 +32,14 @@ describe('slate helpers', () => {
   });
 
   it('builds user-facing slate labels', () => {
-    expect(createSlateOptionLabel({ label: 'Current Slate', isCurrent: true })).toBe('Current Slate');
+    expect(createSlateOptionLabel({ label: 'Local Browser Slate', isCurrent: true })).toBe('Local Browser Slate');
     expect(createSlateOptionLabel({ label: 'The Memorial Tournament', source: 'espn', isCurrent: false })).toBe(
       'The Memorial Tournament (ESPN)',
     );
+  });
+
+  it('prefers tournament slates over the legacy fallback slate', () => {
+    const tournamentOption = tournamentToSlateOption(tournament, 'espn');
+    expect(getPreferredSlateId([createLegacySlateOption(), tournamentOption])).toBe(tournamentOption.id);
   });
 });

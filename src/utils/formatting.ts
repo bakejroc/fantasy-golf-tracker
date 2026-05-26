@@ -7,13 +7,14 @@ export const formatPoints = (value: number): string =>
   }).format(value);
 
 export const formatScoreToPar = (value?: number): string => {
-  if (value === undefined) return 'E';
+  if (value === undefined) return '-';
   if (value === 0) return 'E';
   return value > 0 ? `+${value}` : `${value}`;
 };
 
 export const formatStatus = (status: PlayerStatus): string => {
   const labels: Record<PlayerStatus, string> = {
+    scheduled: 'Scheduled',
     active: 'Active',
     'made-cut': 'Made cut',
     'missed-cut': 'Missed cut',
@@ -24,6 +25,7 @@ export const formatStatus = (status: PlayerStatus): string => {
 
 export const statusClassName = (status: PlayerStatus): string => {
   const classes: Record<PlayerStatus, string> = {
+    scheduled: 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200',
     active: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200',
     'made-cut': 'bg-sky-100 text-sky-800 dark:bg-sky-400/10 dark:text-sky-200',
     'missed-cut': 'bg-amber-100 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200',

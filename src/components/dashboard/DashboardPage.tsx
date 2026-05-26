@@ -228,9 +228,21 @@ export function DashboardPage({
             </div>
           </Card>
           {dataStatusPanel}
-          <button type="button" onClick={onResetTeams} disabled={isTeamsLoading} className="rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm font-black shadow-sm hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]">
-            {isTeamsLoading ? 'Loading teams...' : 'Reset demo teams'}
-          </button>
+          <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
+            <button
+              type="button"
+              onClick={onResetTeams}
+              disabled={isTeamsLoading || storageStatus.isShared}
+              className="w-full rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm font-black shadow-sm hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+            >
+              {isTeamsLoading ? 'Loading teams...' : storageStatus.isShared ? 'Demo reset disabled' : 'Reset demo teams'}
+            </button>
+            <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              {storageStatus.isShared
+                ? 'Shared slates protect uploaded lineups. Use workbook replace on the Teams page when you deliberately want to overwrite a slate.'
+                : 'Local demo reset only affects this browser.'}
+            </p>
+          </div>
         </div>
       </div>
     </div>

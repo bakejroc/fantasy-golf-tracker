@@ -154,6 +154,10 @@ A slate is the set of fantasy teams for a specific contest context. In Phase 6, 
 
 The Phase 6 Supabase columns are nullable. That matters because the existing `Current Slate` row was created before tournament metadata existed, and we do not want to break old data during a schema upgrade.
 
+### Shared Slate Safety
+
+The dashboard demo reset is disabled when Supabase shared storage is active. In a shared app, one browser can overwrite what everyone sees, so destructive demo tools need stronger protection than they do in LocalStorage-only mode.
+
 ## Commands To Run
 
 ```bash

@@ -299,6 +299,14 @@ export default function App() {
   };
 
   const handleResetTeams = async () => {
+    if (storageStatus.isShared) {
+      setStorageStatus({
+        ...storageStatus,
+        error: 'Demo reset is disabled for shared Supabase slates so uploaded lineups are not overwritten.',
+      });
+      return;
+    }
+
     setIsTeamsLoading(true);
     try {
       const resetTeams = await teamRepository.resetTeams(selectedSlateId);

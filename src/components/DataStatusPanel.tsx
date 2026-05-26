@@ -1,6 +1,7 @@
 import { Database, RefreshCw } from 'lucide-react';
 import type { DataSourceName, Tournament } from '../data/types';
-import type { StorageStatus } from '../storage/types';
+import { createLegacySlateOption } from '../storage/slateHelpers';
+import type { SlateOption, StorageStatus } from '../storage/types';
 import { Card } from './ui/Card';
 import { Chip } from './ui/Chip';
 
@@ -17,6 +18,9 @@ interface DataStatusPanelProps {
   lastSuccessfulLoadAt?: string;
   unmatchedRosterNames: string[];
   storageStatus: StorageStatus;
+  slateOptions: SlateOption[];
+  selectedSlateId: string;
+  onSlateChange: (slateId: string) => void;
   onRefresh: () => void;
 }
 
@@ -31,8 +35,13 @@ export function DataStatusPanel({
   lastSuccessfulLoadAt,
   unmatchedRosterNames,
   storageStatus,
+  slateOptions,
+  selectedSlateId,
+  onSlateChange,
   onRefresh,
 }: DataStatusPanelProps) {
+  const displayedSlateOptions = slateOptions.length > 0 ? slateOptions : [createLegacySlateOption()];
+
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between gap-3">
@@ -51,6 +60,20 @@ export function DataStatusPanel({
         >
           <option value="mock">Mock</option>
           <option value="espn">ESPN Live</option>
+        </select>
+      </label>
+      <label className="mt-3 block text-sm font-black text-slate-700 dark:text-slate-200">
+        Slate
+        <select
+          value={selectedSlateId}
+          onChange={(event) => onSlateChange(event.target.value)}
+          className="mt-1 w-full rounded-2xl border border-slate-200 bg-white/80 px-3 py-2.5 font-semibold shadow-sm dark:border-white/10 dark:bg-slate-950"
+        >
+          {displayedSlateOptions.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
         </select>
       </label>
       <dl className="mt-4 grid gap-3 text-sm">
@@ -83,6 +106,12 @@ export function DataStatusPanel({
               {storageStatus.label}
             </span>
             <span className="mt-1 block">{storageStatus.detail}</span>
+          </dd>
+        </div>
+        <div>
+          <dt className="font-black text-slate-700 dark:text-slate-200">Selected slate</dt>
+          <dd className="text-slate-600 dark:text-slate-400">
+            {displayedSlateOptions.find((option) => option.id === selectedSlateId)?.detail ?? 'Current slate'}
           </dd>
         </div>
       </dl>

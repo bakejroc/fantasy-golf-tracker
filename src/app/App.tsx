@@ -10,8 +10,10 @@ import { mockSource } from '../data/sources/mockSource';
 import type { DataSourceName, FantasyTeam, OutrightPosition, Player, TeamSummary, Tournament, TournamentSource } from '../data/types';
 import { getTeamTotalDraftKings } from '../scoring/draftKings';
 import { createLocalStorageRepository, createLocalStorageStatus } from '../storage/localStorageRepository';
+import { ACTIVE_SLATE_ID } from '../storage/slateHelpers';
 import { createTeam } from '../storage/teamFactory';
 import { createTeamRepository } from '../storage/teamRepository';
+import type { SlateOption } from '../storage/types';
 import { displayRosterName, getMatchedGolferIds, getUnmatchedRosterIds, matchTeamRoster } from '../utils/playerMatching';
 
 type SelectableDataSource = Extract<DataSourceName, 'mock' | 'espn'>;
@@ -50,6 +52,8 @@ export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => getInitialTheme());
   const [teamRepository, setTeamRepository] = useState(initialRepository);
   const [storageStatus, setStorageStatus] = useState(initialRepository.status);
+  const [slateOptions, setSlateOptions] = useState<SlateOption[]>([]);
+  const [selectedSlateId, setSelectedSlateId] = useState(ACTIVE_SLATE_ID);
   const [teams, setTeams] = useState<FantasyTeam[]>([]);
   const [outrightPositions] = useState<OutrightPosition[]>([]);
   const [editingTeam, setEditingTeam] = useState<FantasyTeam>();
@@ -59,6 +63,7 @@ export default function App() {
   const [error, setError] = useState<string>();
   const [lastSuccessfulLoadAt, setLastSuccessfulLoadAt] = useState<string>();
   const hasLoadedTeams = useRef(false);
+  const isLoadingSlateTeams = useRef(false);
 
   const source = sources[selectedSource];
 
@@ -93,29 +98,37 @@ export default function App() {
     setStorageStatus(repository.status);
     setIsTeamsLoading(true);
 
-    repository
-      .loadTeams()
-      .then((loadedTeams) => {
+    const loadInitialTeams = async () => {
+      try {
+        const options = await repository.listSlates();
+        const initialSlateId = options.some((option) => option.id === ACTIVE_SLATE_ID) ? ACTIVE_SLATE_ID : options[0]?.id ?? ACTIVE_SLATE_ID;
+        const loadedTeams = await repository.loadTeams(initialSlateId);
         if (!isActive) return;
+        setSlateOptions(options);
+        setSelectedSlateId(initialSlateId);
         setTeams(loadedTeams);
         setStorageStatus(repository.status);
-      })
-      .catch(async (caughtError) => {
+      } catch (caughtError) {
         const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to load.';
         const fallbackRepository = createLocalStorageRepository(
           createLocalStorageStatus('Supabase failed to load, so this browser is using LocalStorage fallback.', message),
         );
+        const options = await fallbackRepository.listSlates();
         const localTeams = await fallbackRepository.loadTeams();
         if (!isActive) return;
         setTeamRepository(fallbackRepository);
         setStorageStatus(fallbackRepository.status);
+        setSlateOptions(options);
+        setSelectedSlateId(ACTIVE_SLATE_ID);
         setTeams(localTeams);
-      })
-      .finally(() => {
+      } finally {
         if (!isActive) return;
         hasLoadedTeams.current = true;
         setIsTeamsLoading(false);
-      });
+      }
+    };
+
+    void loadInitialTeams();
 
     return () => {
       isActive = false;
@@ -123,10 +136,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!hasLoadedTeams.current) return;
+    if (!hasLoadedTeams.current || isLoadingSlateTeams.current) return;
 
     let isActive = true;
-    teamRepository.saveTeams(teams).catch(async (caughtError) => {
+    teamRepository.saveTeams(teams, selectedSlateId).catch(async (caughtError) => {
       const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to save.';
       const fallbackRepository = createLocalStorageRepository(
         createLocalStorageStatus('Supabase failed to save, so changes are stored in this browser only.', message),
@@ -140,7 +153,67 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [teamRepository, teams]);
+  }, [selectedSlateId, teamRepository, teams]);
+
+  useEffect(() => {
+    if (!hasLoadedTeams.current) return;
+
+    let isActive = true;
+    isLoadingSlateTeams.current = true;
+    setIsTeamsLoading(true);
+
+    teamRepository
+      .loadTeams(selectedSlateId)
+      .then((loadedTeams) => {
+        if (!isActive) return;
+        setTeams(loadedTeams);
+      })
+      .catch(async (caughtError) => {
+        const message = caughtError instanceof Error ? caughtError.message : 'Selected slate failed to load.';
+        const fallbackRepository = createLocalStorageRepository(
+          createLocalStorageStatus('Selected Supabase slate failed, so this browser is using LocalStorage fallback.', message),
+        );
+        const localTeams = await fallbackRepository.loadTeams();
+        if (!isActive) return;
+        setTeamRepository(fallbackRepository);
+        setStorageStatus(fallbackRepository.status);
+        setSlateOptions(await fallbackRepository.listSlates());
+        setSelectedSlateId(ACTIVE_SLATE_ID);
+        setTeams(localTeams);
+      })
+      .finally(() => {
+        if (!isActive) return;
+        isLoadingSlateTeams.current = false;
+        setIsTeamsLoading(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [selectedSlateId, teamRepository]);
+
+  useEffect(() => {
+    if (!tournament || selectedSource !== 'espn' || !storageStatus.isShared) return;
+
+    let isActive = true;
+    teamRepository
+      .ensureSlateForTournament(tournament, selectedSource)
+      .then((option) => {
+        if (!isActive) return;
+        setSlateOptions((currentOptions) => {
+          const withoutDuplicate = currentOptions.filter((currentOption) => currentOption.id !== option.id);
+          return [...withoutDuplicate, option];
+        });
+      })
+      .catch((caughtError) => {
+        const message = caughtError instanceof Error ? caughtError.message : 'Tournament slate could not be prepared.';
+        setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [selectedSource, storageStatus.isShared, teamRepository, tournament]);
 
   const summaries = useMemo<TeamSummary[]>(() => {
     if (!tournament) return [];
@@ -228,7 +301,7 @@ export default function App() {
   const handleResetTeams = async () => {
     setIsTeamsLoading(true);
     try {
-      const resetTeams = await teamRepository.resetTeams();
+      const resetTeams = await teamRepository.resetTeams(selectedSlateId);
       setTeams(resetTeams);
       setStorageStatus(teamRepository.status);
     } catch (caughtError) {
@@ -245,6 +318,12 @@ export default function App() {
     }
   };
 
+  const handleSlateChange = (slateId: string) => {
+    if (slateId === selectedSlateId) return;
+    isLoadingSlateTeams.current = true;
+    setSelectedSlateId(slateId);
+  };
+
   const dataStatusPanel = (
     <DataStatusPanel
       sourceName={source.name}
@@ -257,6 +336,9 @@ export default function App() {
       lastSuccessfulLoadAt={lastSuccessfulLoadAt}
       unmatchedRosterNames={unmatchedRosterNames}
       storageStatus={storageStatus}
+      slateOptions={slateOptions}
+      selectedSlateId={selectedSlateId}
+      onSlateChange={handleSlateChange}
       onRefresh={refreshTournament}
     />
   );

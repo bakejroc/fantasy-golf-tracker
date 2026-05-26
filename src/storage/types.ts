@@ -1,4 +1,4 @@
-import type { FantasyTeam } from '../data/types';
+import type { DataSourceName, FantasyTeam, Tournament } from '../data/types';
 
 export type StorageMode = 'supabase' | 'localStorage';
 
@@ -23,8 +23,34 @@ export interface Slate {
   competitionId: string;
   name: string;
   isActive: boolean;
+  source?: DataSourceName;
+  sourceEventId?: string;
+  tournamentName?: string;
+  startsAt?: string;
+  endsAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SlateOption {
+  id: string;
+  label: string;
+  detail: string;
+  isCurrent: boolean;
+  source?: DataSourceName;
+  sourceEventId?: string;
+}
+
+export interface TournamentSlate {
+  id: string;
+  competitionId: string;
+  name: string;
+  isActive: boolean;
+  source: DataSourceName;
+  sourceEventId: string;
+  tournamentName: string;
+  startsAt: string;
+  endsAt?: string;
 }
 
 export interface Team {
@@ -46,7 +72,9 @@ export interface TeamPlayer {
 
 export interface TeamRepository {
   status: StorageStatus;
-  loadTeams: () => Promise<FantasyTeam[]>;
-  saveTeams: (teams: FantasyTeam[]) => Promise<void>;
-  resetTeams: () => Promise<FantasyTeam[]>;
+  listSlates: () => Promise<SlateOption[]>;
+  ensureSlateForTournament: (tournament: Tournament, source: DataSourceName) => Promise<SlateOption>;
+  loadTeams: (slateId?: string) => Promise<FantasyTeam[]>;
+  saveTeams: (teams: FantasyTeam[], slateId?: string) => Promise<void>;
+  resetTeams: (slateId?: string) => Promise<FantasyTeam[]>;
 }

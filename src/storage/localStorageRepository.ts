@@ -1,5 +1,6 @@
 import type { FantasyTeam } from '../data/types';
 import { getFallbackTeams, loadTeams, saveTeams } from './localStorage';
+import { createLegacySlateOption } from './slateHelpers';
 import type { StorageStatus, TeamRepository } from './types';
 
 export const createLocalStorageStatus = (detail?: string, error?: string): StorageStatus => ({
@@ -12,6 +13,8 @@ export const createLocalStorageStatus = (detail?: string, error?: string): Stora
 
 export const createLocalStorageRepository = (status?: StorageStatus): TeamRepository => ({
   status: status ?? createLocalStorageStatus(),
+  listSlates: async () => [createLegacySlateOption()],
+  ensureSlateForTournament: async () => createLegacySlateOption(),
   loadTeams: async () => loadTeams(),
   saveTeams: async (teams: FantasyTeam[]) => saveTeams(teams),
   resetTeams: async () => {

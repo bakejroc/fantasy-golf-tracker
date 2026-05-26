@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import type { Tournament } from '../data/types';
+import { createSlateIdForTournament, createSlateOptionLabel, tournamentToSlateOption } from './slateHelpers';
+
+const tournament: Tournament = {
+  id: '401703485',
+  name: 'The Memorial Tournament',
+  course: 'Muirfield Village',
+  location: 'Ohio',
+  currentRound: 1,
+  status: 'live',
+  startsAt: '2026-06-04T12:00:00.000Z',
+  updatedAt: '2026-06-04T12:00:00.000Z',
+  players: [],
+};
+
+describe('slate helpers', () => {
+  it('derives stable slate ids from source event ids', () => {
+    expect(createSlateIdForTournament('espn', '401703485')).toBe('slate-espn-401703485');
+  });
+
+  it('builds slate options from tournament metadata', () => {
+    const option = tournamentToSlateOption(tournament, 'espn');
+
+    expect(option).toMatchObject({
+      id: 'slate-espn-401703485',
+      label: 'The Memorial Tournament',
+      source: 'espn',
+      sourceEventId: '401703485',
+      isCurrent: false,
+    });
+  });
+
+  it('builds user-facing slate labels', () => {
+    expect(createSlateOptionLabel({ label: 'Current Slate', isCurrent: true })).toBe('Current Slate');
+    expect(createSlateOptionLabel({ label: 'The Memorial Tournament', source: 'espn', isCurrent: false })).toBe(
+      'The Memorial Tournament (ESPN)',
+    );
+  });
+});

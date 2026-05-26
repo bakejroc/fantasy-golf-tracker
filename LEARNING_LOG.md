@@ -54,6 +54,16 @@
 - Added the `OutrightPosition` type for future betting import work.
 - Added pure exposure helpers and tests.
 
+## Phase 6 Changes
+
+- Added tournament-aware slate metadata so Supabase can store teams by selected tournament slate.
+- Added a Slate selector to the Data Status panel.
+- Refactored the team repository so Supabase can list slates, create/reuse a slate for the current ESPN tournament, and load/save teams by slate ID.
+- Kept LocalStorage fallback intentionally simple with one local current slate.
+- Preserved the legacy `Current Slate` so existing Supabase teams remain valid.
+- Added tests for slate helper functions and Supabase slate row mapping.
+- Updated the Supabase schema doc with nullable slate metadata columns.
+
 ## Beginner Concepts
 
 ### Adapter Pattern
@@ -135,6 +145,14 @@ Our exposure is calculated from matched fantasy teams. If Rory appears on 6 of 1
 ### Outright Book Shell
 
 The outright book is intentionally empty for now. The typed model exists so a future phase can import betting positions from Excel or an API without redesigning the page.
+
+### Tournament-Aware Slate
+
+A slate is the set of fantasy teams for a specific contest context. In Phase 6, Supabase can store a slate for the current ESPN tournament while still keeping the original shared `Current Slate`. The app does not scrape historical ESPN tournaments yet; it only creates tournament slates from currently available ESPN event metadata.
+
+### Nullable Migration
+
+The Phase 6 Supabase columns are nullable. That matters because the existing `Current Slate` row was created before tournament metadata existed, and we do not want to break old data during a schema upgrade.
 
 ## Commands To Run
 

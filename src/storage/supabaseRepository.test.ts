@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FantasyTeam } from '../data/types';
 import { matchTeamRoster } from '../utils/playerMatching';
-import { fantasyTeamsToSupabaseRows, mapSupabaseRowsToFantasyTeams } from './supabaseRepository';
+import { fantasyTeamsToSupabaseRows, mapSupabaseRowsToFantasyTeams, mapSupabaseSlateRowsToOptions } from './supabaseRepository';
 
 const team: FantasyTeam = {
   id: 'imported-lineup-1',
@@ -73,5 +73,56 @@ describe('Supabase team repository mapping', () => {
 
     expect(match.matchType).toBe('name');
     expect(match.player?.id).toBe('rory-mcilroy');
+  });
+
+  it('maps Supabase slate rows with tournament metadata', () => {
+    const options = mapSupabaseSlateRowsToOptions([
+      {
+        id: 'slate-espn-401703485',
+        competition_id: 'fantasy-golf-tracker-default',
+        name: 'The Memorial Tournament',
+        is_active: false,
+        source: 'espn',
+        source_event_id: '401703485',
+        tournament_name: 'The Memorial Tournament',
+        starts_at: '2026-06-04T12:00:00.000Z',
+        ends_at: null,
+        created_at: '2026-05-24T10:00:00.000Z',
+        updated_at: '2026-05-24T10:00:00.000Z',
+      },
+    ]);
+    const option = options.find((slateOption) => slateOption.id === 'slate-espn-401703485');
+
+    expect(option).toMatchObject({
+      id: 'slate-espn-401703485',
+      label: 'The Memorial Tournament',
+      source: 'espn',
+      sourceEventId: '401703485',
+      isCurrent: false,
+    });
+  });
+
+  it('preserves legacy slate rows with missing tournament metadata', () => {
+    const [option] = mapSupabaseSlateRowsToOptions([
+      {
+        id: 'fantasy-golf-tracker-current-slate',
+        competition_id: 'fantasy-golf-tracker-default',
+        name: 'Current Slate',
+        is_active: true,
+        source: null,
+        source_event_id: null,
+        tournament_name: null,
+        starts_at: null,
+        ends_at: null,
+        created_at: '2026-05-24T10:00:00.000Z',
+        updated_at: '2026-05-24T10:00:00.000Z',
+      },
+    ]);
+
+    expect(option).toMatchObject({
+      id: 'fantasy-golf-tracker-current-slate',
+      label: 'Current Slate',
+      isCurrent: true,
+    });
   });
 });

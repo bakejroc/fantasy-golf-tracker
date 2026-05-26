@@ -118,6 +118,8 @@ The Phase 4 schema uses beginner-readable tables:
 - `teams`
 - `team_players`
 
+Phase 6 adds optional tournament metadata to `slates` so teams can be stored against a selected tournament slate instead of only one shared current slate. Re-run `docs/supabase-schema.sql` in Supabase SQL Editor to add the nullable metadata columns safely.
+
 No auth exists yet. For the small-group MVP, this means anyone with the site can update the shared slate if Supabase env vars are configured. Auth and permissions belong in a later phase.
 
 ## Dashboard Navigation
@@ -130,6 +132,17 @@ The app uses tab-style navigation rather than separate routed pages:
 - **Exposure**: fantasy exposure table plus an import-ready outright book shell.
 
 Light/dark mode is controlled by the toggle in the top bar and saved in LocalStorage.
+
+## Tournament-Aware Slates
+
+The Data Status panel includes a **Slate** selector.
+
+- **Current Slate** preserves the original shared slate.
+- ESPN tournament slates are created/reused from the current ESPN event metadata.
+- Saved Supabase slates can be selected later to review or update that slate.
+- LocalStorage fallback intentionally remains simple and uses the single local current slate.
+
+Workbook imports, manual team edits, player picker changes, and replace/append actions all save to the currently selected slate.
 
 ## Weekly Lineup Upload
 

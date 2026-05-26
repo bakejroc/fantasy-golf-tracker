@@ -45,6 +45,19 @@ create table if not exists public.team_players (
 create index if not exists team_players_team_order_idx
   on public.team_players (team_id, sort_order);
 
+-- Phase 6 tournament-aware slate metadata.
+-- These columns are nullable so existing Phase 4 slates remain valid.
+
+alter table public.slates
+  add column if not exists source text,
+  add column if not exists source_event_id text,
+  add column if not exists tournament_name text,
+  add column if not exists starts_at timestamptz,
+  add column if not exists ends_at timestamptz;
+
+create index if not exists slates_source_event_idx
+  on public.slates (source, source_event_id);
+
 -- Phase 4 setup note:
 -- If Row Level Security is disabled, the anon key can read/write these tables.
 -- If you enable RLS before auth exists, use temporary permissive policies like below.

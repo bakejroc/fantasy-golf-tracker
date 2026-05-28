@@ -1,4 +1,4 @@
-export type PlayerStatus = 'scheduled' | 'active' | 'made-cut' | 'missed-cut' | 'withdrawn';
+export type PlayerStatus = 'scheduled' | 'active' | 'round-complete' | 'made-cut' | 'missed-cut' | 'withdrawn';
 export type RoundStatus = 'scheduled' | 'live' | 'complete';
 
 export type DataSourceName = 'mock' | 'pga-tour' | 'espn';

@@ -23,6 +23,32 @@ const initials = (name: string): string =>
     .slice(0, 2)
     .toUpperCase();
 
+const getLatestRound = (player: Player) =>
+  [...player.rounds]
+    .reverse()
+    .find((round) => round.holes.length > 0 || Number.isFinite(round.totalStrokes) || Number.isFinite(round.scoreToPar));
+
+const formatThru = (player: Player): string => {
+  if (player.thru === 'F') return '18';
+  if (player.thru > 0) return String(player.thru);
+  const latestRound = getLatestRound(player);
+  return latestRound && Number.isFinite(latestRound.totalStrokes) ? '18' : '0';
+};
+
+const formatToday = (player: Player): string => formatScoreToPar(getLatestRound(player)?.scoreToPar);
+
+const getRoundTotal = (player: Player, roundNumber: number): string => {
+  const round = player.rounds.find((roundResult) => roundResult.round === roundNumber);
+  return Number.isFinite(round?.totalStrokes) ? String(round?.totalStrokes) : '-';
+};
+
+const getTotalStrokes = (player: Player): string => {
+  const total = player.rounds.reduce((sum, round) => sum + (Number.isFinite(round.totalStrokes) ? (round.totalStrokes as number) : 0), 0);
+  return total > 0 ? String(total) : '-';
+};
+
+const formatPercent = (value?: number): string => (value === undefined ? '-' : `${value}%`);
+
 export function PlayersPage({ players, summaries, tournamentStatus }: PlayersPageProps) {
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<PlayerSortKey>('position');
@@ -143,17 +169,23 @@ export function PlayersPage({ players, summaries, tournamentStatus }: PlayersPag
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] border-separate border-spacing-0 text-left text-sm">
+            <table className="w-full min-w-[1320px] border-separate border-spacing-0 text-left text-sm">
               <thead className="bg-slate-50/90 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
                 <tr>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Rank</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Player</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Total</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">To Par</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Thru</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Today</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">R1</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">R2</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">R3</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">R4</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Total</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">DK Pts</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Our Exp</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Field Exp</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Leverage</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">O/U</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Status</th>
                 </tr>
               </thead>
@@ -179,13 +211,21 @@ export function PlayersPage({ players, summaries, tournamentStatus }: PlayersPag
                           </div>
                         </td>
                         <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatScoreToPar(row.player.scoreToPar)}</td>
-                        <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">{row.player.thru}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">{formatThru(row.player)}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatToday(row.player)}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 font-black text-emerald-600 dark:border-white/10 dark:text-emerald-300">{getRoundTotal(row.player, 1)}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 font-black text-emerald-600 dark:border-white/10 dark:text-emerald-300">{getRoundTotal(row.player, 2)}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 font-black text-emerald-600 dark:border-white/10 dark:text-emerald-300">{getRoundTotal(row.player, 3)}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 font-black text-emerald-600 dark:border-white/10 dark:text-emerald-300">{getRoundTotal(row.player, 4)}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{getTotalStrokes(row.player)}</td>
                         <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatPoints(row.dkPoints)}</td>
                         <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
-                          {exposure ? <Chip tone={exposure.ourExposure >= 50 ? 'warn' : 'good'}>{exposure.ourExposure}%</Chip> : ''}
+                          <Chip tone={exposure && exposure.ourExposure >= 50 ? 'warn' : exposure ? 'good' : 'info'}>
+                            {formatPercent(exposure?.ourExposure ?? 0)}
+                          </Chip>
                         </td>
-                        <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{exposure?.fieldExposure ?? ''}</td>
-                        <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{exposure?.leverage ?? ''}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(exposure?.fieldExposure)}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(exposure?.leverage)}</td>
                         <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
                           <span className={`rounded-full px-2.5 py-1 text-xs font-black ${statusClassName(row.player.status)}`}>
                             {formatStatus(row.player.status)}
@@ -194,7 +234,7 @@ export function PlayersPage({ players, summaries, tournamentStatus }: PlayersPag
                       </tr>
                       {expandedPlayerId === row.player.id && (
                         <tr>
-                          <td colSpan={9} className="border-b border-slate-100 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.025]">
+                          <td colSpan={14} className="border-b border-slate-100 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.025]">
                             <PlayerScorecard player={row.player} />
                           </td>
                         </tr>

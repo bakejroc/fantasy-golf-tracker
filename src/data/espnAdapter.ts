@@ -37,22 +37,28 @@ const getStatus = (competitor: EspnCompetitor, rounds: RoundResult[], tournament
   if (score === 'CUT') return 'missed-cut';
   if (tournamentStatus === 'scheduled') return 'scheduled';
 
-  const completedHoleCount = rounds.reduce((total, round) => total + round.holes.length, 0);
-  if (completedHoleCount === 0 && parseScoreToPar(competitor.score) === undefined) return 'scheduled';
-  const latestRound = [...rounds].reverse().find((round) => round.holes.length > 0);
-  if (latestRound && latestRound.holes.length < 18) return 'active';
   if (tournamentStatus === 'complete') return 'made-cut';
-  return rounds.length >= 2 ? 'made-cut' : 'active';
+
+  const hasStarted = rounds.some((round) => round.holes.length > 0 || Number.isFinite(round.totalStrokes) || Number.isFinite(round.scoreToPar));
+  if (!hasStarted && parseScoreToPar(competitor.score) === undefined) return 'scheduled';
+  const latestRound = [...rounds].reverse().find(hasRoundSummary);
+  if (latestRound?.holes.length === 18 || (latestRound?.holes.length === 0 && Number.isFinite(latestRound.totalStrokes))) {
+    return 'round-complete';
+  }
+  return 'active';
 };
 
 const getRoundStatus = (status: PlayerStatus, thru: number | 'F'): Player['roundStatus'] => {
   if (status === 'scheduled') return 'scheduled';
   if (status === 'active') return 'live';
-  if (thru === 'F') return 'complete';
+  if (status === 'round-complete' || thru === 'F') return 'complete';
   return undefined;
 };
 
 const parseStartTee = (value?: number): 1 | 10 | undefined => (value === 1 || value === 10 ? value : undefined);
+
+const hasRoundSummary = (round?: RoundResult): boolean =>
+  Boolean(round && (round.holes.length > 0 || Number.isFinite(round.totalStrokes) || Number.isFinite(round.scoreToPar)));
 
 const inferHolePar = (hole: EspnHoleScore): number => {
   const strokes = hole.value;
@@ -92,8 +98,10 @@ const normalizeCompetitor = (competitor: EspnCompetitor, tournamentStatus: Tourn
     .filter((round) => Number.isFinite(round.period))
     .map(normalizeRound);
   const espnId = competitor.athlete?.id ?? competitor.id;
-  const latestRound = rounds[rounds.length - 1];
-  const thru = latestRound?.holes.length === 18 ? 'F' : latestRound?.holes.length ?? 0;
+  const latestRound = [...rounds].reverse().find(hasRoundSummary);
+  const thru = latestRound?.holes.length === 18 || (latestRound?.holes.length === 0 && Number.isFinite(latestRound.totalStrokes))
+    ? 'F'
+    : latestRound?.holes.length ?? 0;
   const status = getStatus(competitor, rounds, tournamentStatus);
 
   return {

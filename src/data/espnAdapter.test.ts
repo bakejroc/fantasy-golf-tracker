@@ -75,4 +75,40 @@ describe('ESPN leaderboard normalization', () => {
       roundStatus: 'scheduled',
     });
   });
+
+  it('treats completed round summaries as round complete before the cut', () => {
+    const liveTournament = normalizeEspnScoreboard(
+      {
+        events: [
+          {
+            id: '401-live',
+            name: 'Live Invitational',
+            date: '2026-05-28T08:00:00.000Z',
+            endDate: '2026-05-31T20:00:00.000Z',
+            competitions: [
+              {
+                id: '401-live',
+                competitors: [
+                  {
+                    id: '2',
+                    order: 1,
+                    score: '-6',
+                    athlete: { id: '2', displayName: 'Round Done', flag: { alt: 'USA' } },
+                    linescores: [{ value: 66, displayValue: '-6', period: 1, linescores: [] }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      '2026-05-28T18:00:00.000Z',
+    );
+
+    expect(liveTournament.players[0]).toMatchObject({
+      status: 'round-complete',
+      thru: 'F',
+    });
+    expect(liveTournament.players[0].rounds[0].totalStrokes).toBe(66);
+  });
 });

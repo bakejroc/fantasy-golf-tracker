@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Tournament } from '../data/types';
-import { createLegacySlateOption, createSlateIdForTournament, createSlateOptionLabel, getPreferredSlateId, tournamentToSlateOption } from './slateHelpers';
+import { calendarEventToSlateOption, createLegacySlateOption, createSlateIdForTournament, createSlateOptionLabel, getPreferredSlateId, tournamentToSlateOption } from './slateHelpers';
 
 const tournament: Tournament = {
   id: '401703485',
@@ -28,6 +28,24 @@ describe('slate helpers', () => {
       source: 'espn',
       sourceEventId: '401703485',
       isCurrent: false,
+    });
+  });
+
+  it('builds slate options from ESPN calendar metadata', () => {
+    const option = calendarEventToSlateOption({
+      source: 'espn',
+      sourceEventId: '401811949',
+      name: 'Charles Schwab Challenge',
+      startsAt: '2026-05-28T07:00Z',
+      endsAt: '2026-05-31T07:00Z',
+      status: 'current',
+    });
+
+    expect(option).toMatchObject({
+      id: 'slate-espn-401811949',
+      label: 'Charles Schwab Challenge',
+      source: 'espn',
+      sourceEventId: '401811949',
     });
   });
 

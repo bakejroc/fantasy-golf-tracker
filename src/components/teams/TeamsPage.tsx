@@ -1,6 +1,7 @@
 import { ChevronDown, FileSpreadsheet, PlusCircle, UploadCloud } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { DataSourceName, FantasyTeam, OutrightPosition, Player, SlateExposure, TeamSummary, Tournament } from '../../data/types';
+import type { DataSourceName, FantasyTeam, OutrightPosition, Player, SlateExposure, TeamSummary, Tournament, TournamentCalendarEvent } from '../../data/types';
+import type { SlateOption, StorageStatus } from '../../storage/types';
 import { Leaderboard } from '../Leaderboard';
 import { LineupImportPanel } from '../LineupImportPanel';
 import { PlayerPicker } from '../PlayerPicker';
@@ -8,6 +9,7 @@ import { TeamCards } from '../TeamCards';
 import { TeamForm } from '../TeamForm';
 import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
+import { SlateManagerPanel } from './SlateManagerPanel';
 
 interface TeamsPageProps {
   teams: FantasyTeam[];
@@ -19,6 +21,17 @@ interface TeamsPageProps {
   tournamentStatus: Tournament['status'];
   isLoading: boolean;
   dataStatusPanel: ReactNode;
+  calendarEvents: TournamentCalendarEvent[];
+  selectedCalendarEventId?: string;
+  selectedSlate?: SlateOption;
+  storageStatus: StorageStatus;
+  calendarError?: string;
+  isCalendarLoading: boolean;
+  exposureCount: number;
+  outrightCount: number;
+  canImportToSelectedSlate: boolean;
+  targetSlateLabel: string;
+  onCalendarEventSelect: (eventId: string) => void;
   onCreateTeam: (name: string, manager: string) => void;
   onUpdateTeam: (teamId: string, name: string, manager: string) => void;
   onCancelEdit: () => void;
@@ -41,6 +54,17 @@ export function TeamsPage({
   tournamentStatus,
   isLoading,
   dataStatusPanel,
+  calendarEvents,
+  selectedCalendarEventId,
+  selectedSlate,
+  storageStatus,
+  calendarError,
+  isCalendarLoading,
+  exposureCount,
+  outrightCount,
+  canImportToSelectedSlate,
+  targetSlateLabel,
+  onCalendarEventSelect,
   onCreateTeam,
   onUpdateTeam,
   onCancelEdit,
@@ -58,6 +82,19 @@ export function TeamsPage({
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="grid gap-5">
+        <SlateManagerPanel
+          events={calendarEvents}
+          selectedEventId={selectedCalendarEventId}
+          selectedSlate={selectedSlate}
+          storageStatus={storageStatus}
+          calendarError={calendarError}
+          isCalendarLoading={isCalendarLoading}
+          teamCount={teams.length}
+          exposureCount={exposureCount}
+          outrightCount={outrightCount}
+          onEventSelect={onCalendarEventSelect}
+        />
+
         <Card>
           <div className="flex flex-col gap-3 border-b border-slate-200/70 p-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -114,7 +151,15 @@ export function TeamsPage({
             </span>
             <ChevronDown size={18} className={showUploadTools ? 'rotate-180 transition' : 'transition'} />
           </button>
-          {showUploadTools && <LineupImportPanel onAppendTeams={onAppendImportedTeams} onReplaceTeams={onReplaceImportedTeams} />}
+          {showUploadTools && (
+            <LineupImportPanel
+              onAppendTeams={onAppendImportedTeams}
+              onReplaceTeams={onReplaceImportedTeams}
+              canImport={canImportToSelectedSlate}
+              targetSlateLabel={targetSlateLabel}
+              requireReplaceConfirmation={storageStatus.isShared}
+            />
+          )}
 
           <button
             type="button"

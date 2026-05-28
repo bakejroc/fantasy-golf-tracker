@@ -15,6 +15,7 @@ export const createLocalStorageRepository = (status?: StorageStatus): TeamReposi
   status: status ?? createLocalStorageStatus(),
   listSlates: async () => [createLegacySlateOption()],
   ensureSlateForTournament: async () => createLegacySlateOption(),
+  ensureSlateForCalendarEvent: async () => createLegacySlateOption(),
   loadTeams: async () => loadTeams(),
   saveTeams: async (teams: FantasyTeam[]) => saveTeams(teams),
   loadSlateExtras: async () => ({

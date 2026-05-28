@@ -77,6 +77,16 @@
 - Added outright summary cards for total staked, best backed result, worst backed result, and unbacked winner result.
 - Added tests for Sheet 2 parsing, outright netting, exposure helper merging, and Supabase mapping.
 
+## Phase 7 Changes
+
+- Added ESPN 2026 PGA calendar normalization so the app can list real tournament names, dates, and event IDs.
+- Added a Teams-page Slate Manager with search and Past / Current / Upcoming filters.
+- Added Supabase slate creation/reuse from ESPN calendar metadata, so uploads target the selected tournament instead of a vague current slate.
+- Added event-specific ESPN leaderboard loading by tournament date/id, with a graceful unavailable state when ESPN does not return historical leaderboard data.
+- Added shared-slate replace confirmation so replacing a tournament slate explicitly warns about teams, Sheet 2 exposures, and outright positions.
+- Saved the last selected tournament event in LocalStorage as a browser preference while keeping shared slate data in Supabase.
+- Added helper tests for calendar parsing, slate IDs, tournament filtering, and shared upload guardrails.
+
 ## Beginner Concepts
 
 ### Adapter Pattern
@@ -198,6 +208,22 @@ Only one outright bet can win. If one golfer wins, every other stake loses. The 
 ### Replace-On-Upload Extras
 
 Every successful workbook upload replaces the selected slate's Sheet 2 exposure and outright rows. That avoids mixing last week's ownership or betting positions into this week's tournament.
+
+### Tournament Calendar
+
+ESPN's scoreboard response includes a season calendar with tournament IDs and dates. Phase 7 normalizes that source data into small app events so the UI can search tournaments without hardcoding this year's schedule.
+
+### Tournament-First Slates
+
+A tournament slate is now created from the ESPN event ID. That gives stable IDs like `slate-espn-401811949`, so Charles Schwab lineups and CJ Cup lineups live in different Supabase rows.
+
+### Graceful Historical Loading
+
+Historical leaderboards are less reliable than the current live scoreboard. The app now separates slate management from leaderboard availability: even if ESPN cannot load old scores, the selected tournament can still store teams, ownership, and outrights.
+
+### Confirmation Before Shared Replace
+
+Replacing a shared slate is destructive for everyone using the site. The importer now asks for confirmation before replacing teams plus Sheet 2 data, and the message names the target tournament.
 
 ## Commands To Run
 

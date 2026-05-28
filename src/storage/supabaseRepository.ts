@@ -1,11 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { DataSourceName, FantasyTeam, OutrightPosition, SlateExposure, Tournament } from '../data/types';
+import type { DataSourceName, FantasyTeam, OutrightPosition, SlateExposure, Tournament, TournamentCalendarEvent } from '../data/types';
 import { getFallbackTeams } from './localStorage';
 import {
   ACTIVE_COMPETITION_ID,
   ACTIVE_COMPETITION_SLUG,
   ACTIVE_SLATE_ID,
+  calendarEventToSlateOption,
   createSlateIdForTournament,
+  getCalendarEventSourceEventId,
   getTournamentSourceEventId,
   isLegacySlateOption,
 } from './slateHelpers';
@@ -259,6 +261,33 @@ const ensureTournamentSlate = async (client: SupabaseClient, tournament: Tournam
   };
 };
 
+const ensureCalendarEventSlate = async (client: SupabaseClient, event: TournamentCalendarEvent, source: DataSourceName): Promise<SlateOption> => {
+  await ensureActiveSlate(client);
+  const timestamp = nowIso();
+  const sourceEventId = getCalendarEventSourceEventId(event);
+  const slateId = createSlateIdForTournament(source, sourceEventId);
+
+  const { error } = await client.from('slates').upsert(
+    {
+      id: slateId,
+      competition_id: ACTIVE_COMPETITION_ID,
+      name: event.name,
+      is_active: false,
+      source,
+      source_event_id: sourceEventId,
+      tournament_name: event.name,
+      starts_at: event.startsAt,
+      ends_at: event.endsAt ?? null,
+      created_at: timestamp,
+      updated_at: timestamp,
+    },
+    { onConflict: 'id' },
+  );
+  throwIfError(error, 'Could not ensure tournament slate');
+
+  return calendarEventToSlateOption(event, source);
+};
+
 const listSlatesFromSupabase = async (client: SupabaseClient): Promise<SlateOption[]> => {
   await ensureActiveSlate(client);
   const { data, error } = await client
@@ -386,6 +415,7 @@ export const createSupabaseRepository = (client: SupabaseClient): TeamRepository
   status: createSharedStorageStatus(),
   listSlates: () => listSlatesFromSupabase(client),
   ensureSlateForTournament: (tournament: Tournament, source: DataSourceName) => ensureTournamentSlate(client, tournament, source),
+  ensureSlateForCalendarEvent: (event: TournamentCalendarEvent, source: DataSourceName) => ensureCalendarEventSlate(client, event, source),
   loadTeams: (slateId?: string) => loadTeamsFromSupabase(client, slateId),
   saveTeams: (teams: FantasyTeam[], slateId?: string) => saveTeamsToSupabase(client, teams, slateId),
   loadSlateExtras: (slateId?: string) => loadSlateExtrasFromSupabase(client, slateId),

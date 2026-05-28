@@ -3,10 +3,14 @@ import { ChangeEvent, useRef, useState } from 'react';
 import type { FantasyTeam, OutrightPosition, SlateExposure } from '../data/types';
 import { importedLineupsToTeams, parseLineupRows, type ImportResult, type RawWorkbookRow } from '../importing/lineupImport';
 import { parseExposureSheetRows, type Sheet2ImportResult } from '../importing/sheet2Import';
+import { buildReplaceSlateConfirmation } from '../utils/slateManager';
 
 interface LineupImportPanelProps {
   onAppendTeams: (teams: FantasyTeam[], extras: ImportedSlateExtras) => void;
   onReplaceTeams: (teams: FantasyTeam[], extras: ImportedSlateExtras) => void;
+  canImport?: boolean;
+  targetSlateLabel?: string;
+  requireReplaceConfirmation?: boolean;
 }
 
 export interface ImportedSlateExtras {
@@ -46,7 +50,13 @@ const readWorkbookRows = async (file: File): Promise<WorkbookImportData> => {
   };
 };
 
-export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImportPanelProps) {
+export function LineupImportPanel({
+  onAppendTeams,
+  onReplaceTeams,
+  canImport = true,
+  targetSlateLabel = 'the selected slate',
+  requireReplaceConfirmation = false,
+}: LineupImportPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string>();
   const [importResult, setImportResult] = useState<ImportResult>();
@@ -91,11 +101,20 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
   });
 
   const appendTeams = () => {
+    if (!canImport) {
+      setError('Select a tournament slate before importing to shared storage.');
+      return;
+    }
     onAppendTeams(buildTeams(), buildExtras());
     clearImport();
   };
 
   const replaceTeams = () => {
+    if (!canImport) {
+      setError('Select a tournament slate before replacing shared storage.');
+      return;
+    }
+    if (requireReplaceConfirmation && !window.confirm(buildReplaceSlateConfirmation(targetSlateLabel))) return;
     onReplaceTeams(buildTeams(), buildExtras());
     clearImport();
   };
@@ -137,7 +156,7 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
               <button
                 type="button"
                 onClick={appendTeams}
-                disabled={validCount === 0}
+                disabled={validCount === 0 || !canImport}
                 className="rounded-full bg-gradient-to-r from-emerald-500 to-blue-600 px-4 py-2 text-sm font-black text-white shadow-glow disabled:cursor-not-allowed disabled:from-stone-300 disabled:to-stone-300"
               >
                 Import lineups
@@ -145,7 +164,7 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
               <button
                 type="button"
                 onClick={replaceTeams}
-                disabled={validCount === 0}
+                disabled={validCount === 0 || !canImport}
                 className="rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black hover:bg-white disabled:cursor-not-allowed disabled:text-slate-400 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
               >
                 Replace current slate

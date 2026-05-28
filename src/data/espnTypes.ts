@@ -2,7 +2,22 @@ export interface EspnScoreboardResponse {
   day?: {
     date?: string;
   };
+  leagues?: EspnLeague[];
   events?: EspnEvent[];
+}
+
+export interface EspnLeague {
+  season?: {
+    year?: number;
+  };
+  calendar?: EspnCalendarEvent[];
+}
+
+export interface EspnCalendarEvent {
+  id?: string;
+  label?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface EspnEvent {

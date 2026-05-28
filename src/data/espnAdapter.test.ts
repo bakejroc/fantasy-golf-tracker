@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/espnScoreboardFixture.json';
-import { normalizeEspnScoreboard } from './espnAdapter';
+import { getEspnDateParam, normalizeEspnCalendar, normalizeEspnScoreboard, tournamentFromCalendarEvent } from './espnAdapter';
 import type { EspnScoreboardResponse } from './espnTypes';
 
 describe('ESPN leaderboard normalization', () => {
@@ -11,6 +11,61 @@ describe('ESPN leaderboard normalization', () => {
     expect(tournament.name).toBe('THE CJ CUP Byron Nelson');
     expect(tournament.players).toHaveLength(4);
     expect(tournament.currentRound).toBe(3);
+  });
+
+  it('normalizes ESPN calendar events into tournament options', () => {
+    const events = normalizeEspnCalendar(
+      {
+        leagues: [
+          {
+            season: { year: 2026 },
+            calendar: [
+              {
+                id: '401811948',
+                label: 'THE CJ CUP Byron Nelson',
+                startDate: '2026-05-21T07:00Z',
+                endDate: '2026-05-24T07:00Z',
+              },
+              {
+                id: '401811949',
+                label: 'Charles Schwab Challenge',
+                startDate: '2026-05-28T07:00Z',
+                endDate: '2026-05-31T07:00Z',
+              },
+            ],
+          },
+        ],
+      },
+      '2026-05-28T12:00:00.000Z',
+    );
+
+    expect(events).toMatchObject([
+      { sourceEventId: '401811948', name: 'THE CJ CUP Byron Nelson', status: 'past' },
+      { sourceEventId: '401811949', name: 'Charles Schwab Challenge', status: 'current' },
+    ]);
+  });
+
+  it('builds event-specific ESPN date params and placeholder tournaments', () => {
+    expect(getEspnDateParam('2026-05-21T07:00Z')).toBe('20260521');
+
+    const tournament = tournamentFromCalendarEvent(
+      {
+        source: 'espn',
+        sourceEventId: '401811948',
+        name: 'THE CJ CUP Byron Nelson',
+        startsAt: '2026-05-21T07:00Z',
+        endsAt: '2026-05-24T07:00Z',
+        status: 'past',
+      },
+      '2026-05-28T12:00:00.000Z',
+    );
+
+    expect(tournament).toMatchObject({
+      id: '401811948',
+      name: 'THE CJ CUP Byron Nelson',
+      status: 'complete',
+      players: [],
+    });
   });
 
   it('normalizes ESPN competitors into stable internal players', () => {

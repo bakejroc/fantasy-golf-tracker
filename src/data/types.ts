@@ -1,5 +1,6 @@
 export type PlayerStatus = 'scheduled' | 'active' | 'round-complete' | 'made-cut' | 'missed-cut' | 'withdrawn';
 export type RoundStatus = 'scheduled' | 'live' | 'complete';
+export type TournamentCalendarStatus = 'past' | 'current' | 'upcoming';
 
 export type DataSourceName = 'mock' | 'pga-tour' | 'espn';
 
@@ -47,6 +48,15 @@ export interface Tournament {
   players: Player[];
 }
 
+export interface TournamentCalendarEvent {
+  source: DataSourceName;
+  sourceEventId: string;
+  name: string;
+  startsAt: string;
+  endsAt?: string;
+  status: TournamentCalendarStatus;
+}
+
 export interface RawTournamentSource {
   source: DataSourceName;
   fetchedAt: string;
@@ -57,6 +67,8 @@ export interface TournamentSource {
   name: DataSourceName;
   description: string;
   fetchTournament: () => Promise<Tournament>;
+  fetchCalendar?: () => Promise<TournamentCalendarEvent[]>;
+  fetchTournamentForCalendarEvent?: (event: TournamentCalendarEvent) => Promise<Tournament>;
 }
 
 export interface FantasyTeam {

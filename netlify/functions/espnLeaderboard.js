@@ -1,8 +1,12 @@
 const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard';
 
-export default async () => {
+export default async (request) => {
   try {
-    const response = await fetch(ESPN_SCOREBOARD_URL, {
+    const requestUrl = new URL(request.url);
+    const dates = requestUrl.searchParams.get('dates');
+    const espnUrl = dates ? `${ESPN_SCOREBOARD_URL}?dates=${encodeURIComponent(dates)}` : ESPN_SCOREBOARD_URL;
+
+    const response = await fetch(espnUrl, {
       headers: {
         accept: 'application/json',
         'user-agent': 'fantasy-golf-tracker-netlify-function',

@@ -1,4 +1,4 @@
-import type { DataSourceName, Tournament } from '../data/types';
+import type { DataSourceName, Tournament, TournamentCalendarEvent } from '../data/types';
 import type { SlateOption } from './types';
 
 export const ACTIVE_COMPETITION_ID = 'fantasy-golf-tracker-default';
@@ -10,6 +10,9 @@ export const createSlateIdForTournament = (source: DataSourceName, sourceEventId
 
 export const getTournamentSourceEventId = (tournament: Tournament, source: DataSourceName): string =>
   tournament.id || `${source}-${tournament.name}-${tournament.startsAt}`;
+
+export const getCalendarEventSourceEventId = (event: TournamentCalendarEvent): string =>
+  event.sourceEventId || `${event.source}-${event.name}-${event.startsAt}`;
 
 export const createSlateOptionLabel = (option: Pick<SlateOption, 'label' | 'source' | 'isCurrent'>): string => {
   if (option.isCurrent) return option.label;
@@ -36,6 +39,18 @@ export const tournamentToSlateOption = (tournament: Tournament, source: DataSour
     id: createSlateIdForTournament(source, sourceEventId),
     label: tournament.name,
     detail: tournament.startsAt ? new Date(tournament.startsAt).toLocaleDateString() : 'Tournament slate',
+    isCurrent: false,
+    source,
+    sourceEventId,
+  };
+};
+
+export const calendarEventToSlateOption = (event: TournamentCalendarEvent, source: DataSourceName = event.source): SlateOption => {
+  const sourceEventId = getCalendarEventSourceEventId(event);
+  return {
+    id: createSlateIdForTournament(source, sourceEventId),
+    label: event.name,
+    detail: event.startsAt ? new Date(event.startsAt).toLocaleDateString() : 'Tournament slate',
     isCurrent: false,
     source,
     sourceEventId,

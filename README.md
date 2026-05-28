@@ -147,8 +147,13 @@ The Data Status panel includes a **Slate** selector.
 - The old `fantasy-golf-tracker-current-slate` row is treated as legacy data and hidden from the normal tournament dropdown.
 - Saved Supabase tournament slates can be selected later to review or update that slate.
 - LocalStorage fallback intentionally remains simple and uses one `Local Browser Slate`.
+- Phase 7 adds a Teams-page Slate Manager that reads ESPN's 2026 PGA calendar, lets you search Past / Current / Upcoming tournaments, and creates/reuses a Supabase slate for the selected ESPN event.
 
 Workbook imports, manual team edits, player picker changes, and replace/append actions all save to the currently selected slate.
+
+When replacing a shared slate, the app asks for confirmation and names the target tournament. That protects the syndicate from accidentally overwriting another tournament's teams, Sheet 2 ownership, or outright book.
+
+Historical leaderboard loading is attempted by ESPN event date/id. If ESPN does not return a usable leaderboard for a selected historical event, the app still lets you manage/upload that tournament slate and shows a clear leaderboard-unavailable state.
 
 ### Scoring Status Notes
 

@@ -5,9 +5,10 @@ import { ExposurePage } from '../components/exposure/ExposurePage';
 import { AppShell, type AppTab } from '../components/layout/AppShell';
 import { PlayersPage } from '../components/players/PlayersPage';
 import { TeamsPage } from '../components/teams/TeamsPage';
+import { tournamentFromCalendarEvent } from '../data/espnAdapter';
 import { espnSource } from '../data/sources/espnSource';
 import { mockSource } from '../data/sources/mockSource';
-import type { DataSourceName, FantasyTeam, OutrightPosition, Player, SlateExposure, TeamSummary, Tournament, TournamentSource } from '../data/types';
+import type { DataSourceName, FantasyTeam, OutrightPosition, Player, SlateExposure, TeamSummary, Tournament, TournamentCalendarEvent, TournamentSource } from '../data/types';
 import { getTeamTotalDraftKings } from '../scoring/draftKings';
 import { createLocalStorageRepository, createLocalStorageStatus } from '../storage/localStorageRepository';
 import { ACTIVE_SLATE_ID, getPreferredSlateId } from '../storage/slateHelpers';
@@ -15,6 +16,7 @@ import { createTeam } from '../storage/teamFactory';
 import { createTeamRepository } from '../storage/teamRepository';
 import type { SlateOption } from '../storage/types';
 import { displayRosterName, getMatchedGolferIds, getUnmatchedRosterIds, matchTeamRoster } from '../utils/playerMatching';
+import { canWriteSharedTournamentSlate, getTournamentCalendarLabel } from '../utils/slateManager';
 
 type SelectableDataSource = Extract<DataSourceName, 'mock' | 'espn'>;
 
@@ -28,6 +30,13 @@ const getInitialTheme = (): 'light' | 'dark' => {
   const savedTheme = window.localStorage.getItem('fantasy-golf-tracker:theme');
   if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
+const CALENDAR_EVENT_STORAGE_KEY = 'fantasy-golf-tracker:selected-calendar-event';
+
+const getInitialCalendarEventId = (): string | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  return window.localStorage.getItem(CALENDAR_EVENT_STORAGE_KEY) ?? undefined;
 };
 
 const countStatuses = (team: FantasyTeam, playersById: Map<string, Player>) =>
@@ -55,6 +64,8 @@ export default function App() {
   const [storageStatus, setStorageStatus] = useState(initialRepository.status);
   const [slateOptions, setSlateOptions] = useState<SlateOption[]>([]);
   const [selectedSlateId, setSelectedSlateId] = useState(ACTIVE_SLATE_ID);
+  const [calendarEvents, setCalendarEvents] = useState<TournamentCalendarEvent[]>([]);
+  const [selectedCalendarEventId, setSelectedCalendarEventId] = useState<string | undefined>(() => getInitialCalendarEventId());
   const [teams, setTeams] = useState<FantasyTeam[]>([]);
   const [slateExposures, setSlateExposures] = useState<SlateExposure[]>([]);
   const [outrightPositions, setOutrightPositions] = useState<OutrightPosition[]>([]);
@@ -62,28 +73,51 @@ export default function App() {
   const [expandedTeamId, setExpandedTeamId] = useState<string>();
   const [isLoading, setIsLoading] = useState(true);
   const [isTeamsLoading, setIsTeamsLoading] = useState(true);
+  const [isCalendarLoading, setIsCalendarLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const [calendarError, setCalendarError] = useState<string>();
   const [lastSuccessfulLoadAt, setLastSuccessfulLoadAt] = useState<string>();
   const hasLoadedTeams = useRef(false);
   const isLoadingSlateTeams = useRef(false);
   const hasUserSelectedSlate = useRef(false);
 
   const source = sources[selectedSource];
+  const selectedCalendarEvent = useMemo(
+    () => calendarEvents.find((event) => event.sourceEventId === selectedCalendarEventId),
+    [calendarEvents, selectedCalendarEventId],
+  );
+  const selectedSlate = useMemo(
+    () => slateOptions.find((option) => option.id === selectedSlateId),
+    [selectedSlateId, slateOptions],
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     window.localStorage.setItem('fantasy-golf-tracker:theme', theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (selectedCalendarEventId) window.localStorage.setItem(CALENDAR_EVENT_STORAGE_KEY, selectedCalendarEventId);
+  }, [selectedCalendarEventId]);
+
   const refreshTournament = async () => {
     setIsLoading(true);
     setError(undefined);
     try {
-      const nextTournament = await source.fetchTournament();
+      const nextTournament =
+        selectedSource === 'espn' && selectedCalendarEvent && source.fetchTournamentForCalendarEvent
+          ? await source.fetchTournamentForCalendarEvent(selectedCalendarEvent)
+          : await source.fetchTournament();
       setTournament(nextTournament);
       setLastSuccessfulLoadAt(new Date().toISOString());
     } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : 'Tournament data failed to load.');
+      const message = caughtError instanceof Error ? caughtError.message : 'Tournament data failed to load.';
+      if (selectedSource === 'espn' && selectedCalendarEvent) {
+        setTournament(tournamentFromCalendarEvent(selectedCalendarEvent, new Date().toISOString()));
+        setError(`Leaderboard unavailable for ${selectedCalendarEvent.name}. Slate uploads still work. ${message}`);
+      } else {
+        setError(message);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -91,7 +125,42 @@ export default function App() {
 
   useEffect(() => {
     void refreshTournament();
-  }, [selectedSource]);
+  }, [selectedSource, selectedCalendarEvent?.sourceEventId]);
+
+  useEffect(() => {
+    if (selectedSource !== 'espn' || !source.fetchCalendar) {
+      setCalendarEvents([]);
+      setCalendarError(undefined);
+      return;
+    }
+
+    let isActive = true;
+    setIsCalendarLoading(true);
+    setCalendarError(undefined);
+
+    source
+      .fetchCalendar()
+      .then((events) => {
+        if (!isActive) return;
+        setCalendarEvents(events);
+        setSelectedCalendarEventId((currentEventId) => {
+          if (currentEventId && events.some((event) => event.sourceEventId === currentEventId)) return currentEventId;
+          return events.find((event) => event.status === 'current')?.sourceEventId ?? events.find((event) => event.status === 'upcoming')?.sourceEventId ?? events.at(-1)?.sourceEventId;
+        });
+      })
+      .catch((caughtError) => {
+        if (!isActive) return;
+        setCalendarError(caughtError instanceof Error ? caughtError.message : 'ESPN calendar failed to load.');
+      })
+      .finally(() => {
+        if (!isActive) return;
+        setIsCalendarLoading(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [selectedSource, source]);
 
   useEffect(() => {
     let isActive = true;
@@ -206,7 +275,7 @@ export default function App() {
   }, [selectedSlateId, teamRepository]);
 
   useEffect(() => {
-    if (!tournament || selectedSource !== 'espn' || !storageStatus.isShared) return;
+    if (!tournament || selectedCalendarEventId || selectedSource !== 'espn' || !storageStatus.isShared) return;
 
     let isActive = true;
     teamRepository
@@ -231,7 +300,34 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [selectedSource, storageStatus.isShared, teamRepository, tournament]);
+  }, [selectedCalendarEventId, selectedSource, storageStatus.isShared, teamRepository, tournament]);
+
+  useEffect(() => {
+    if (!selectedCalendarEvent || selectedSource !== 'espn' || !storageStatus.isShared) return;
+
+    let isActive = true;
+    teamRepository
+      .ensureSlateForCalendarEvent(selectedCalendarEvent, selectedSource)
+      .then((option) => {
+        if (!isActive) return;
+        setSlateOptions((currentOptions) => {
+          const withoutDuplicate = currentOptions.filter((currentOption) => currentOption.id !== option.id);
+          return [option, ...withoutDuplicate];
+        });
+        setSelectedSlateId((currentSlateId) => {
+          if (currentSlateId !== option.id) isLoadingSlateTeams.current = true;
+          return option.id;
+        });
+      })
+      .catch((caughtError) => {
+        const message = caughtError instanceof Error ? caughtError.message : 'Tournament slate could not be prepared.';
+        setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [selectedCalendarEvent, selectedSource, storageStatus.isShared, teamRepository]);
 
   const summaries = useMemo<TeamSummary[]>(() => {
     if (!tournament) return [];
@@ -362,6 +458,16 @@ export default function App() {
     setSelectedSlateId(slateId);
   };
 
+  const handleCalendarEventSelect = (eventId: string) => {
+    setSelectedSource('espn');
+    setError(undefined);
+    setSelectedCalendarEventId(eventId);
+    window.localStorage.setItem(CALENDAR_EVENT_STORAGE_KEY, eventId);
+  };
+
+  const canImportToSelectedSlate = canWriteSharedTournamentSlate(storageStatus.isShared, selectedCalendarEventId);
+  const targetSlateLabel = getTournamentCalendarLabel(selectedCalendarEvent);
+
   const dataStatusPanel = (
     <DataStatusPanel
       sourceName={source.name}
@@ -417,6 +523,17 @@ export default function App() {
           tournamentStatus={tournament?.status ?? 'live'}
           isLoading={isLoading}
           dataStatusPanel={dataStatusPanel}
+          calendarEvents={calendarEvents}
+          selectedCalendarEventId={selectedCalendarEventId}
+          selectedSlate={selectedSlate}
+          storageStatus={storageStatus}
+          calendarError={calendarError}
+          isCalendarLoading={isCalendarLoading}
+          exposureCount={slateExposures.length}
+          outrightCount={outrightPositions.length}
+          canImportToSelectedSlate={canImportToSelectedSlate}
+          targetSlateLabel={targetSlateLabel}
+          onCalendarEventSelect={handleCalendarEventSelect}
           onCreateTeam={handleCreateTeam}
           onUpdateTeam={handleUpdateTeam}
           onCancelEdit={() => setEditingTeam(undefined)}

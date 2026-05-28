@@ -1,5 +1,5 @@
-import type { EspnCompetition, EspnCompetitor, EspnEvent, EspnHoleScore, EspnRoundScore, EspnScoreboardResponse } from './espnTypes';
-import type { HoleResult, Player, PlayerStatus, RoundResult, Tournament } from './types';
+import type { EspnCalendarEvent, EspnCompetition, EspnCompetitor, EspnEvent, EspnHoleScore, EspnRoundScore, EspnScoreboardResponse } from './espnTypes';
+import type { HoleResult, Player, PlayerStatus, RoundResult, Tournament, TournamentCalendarEvent, TournamentCalendarStatus } from './types';
 import { slugifyName } from '../utils/playerMatching';
 
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard';
@@ -19,6 +19,25 @@ const parseDate = (value?: string): number | undefined => {
   if (!value) return undefined;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+export const getEspnDateParam = (value: string): string => {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value.slice(0, 10).replace(/-/g, '');
+  const year = parsed.getUTCFullYear();
+  const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(parsed.getUTCDate()).padStart(2, '0');
+  return `${year}${month}${day}`;
+};
+
+const getCalendarStatus = (event: Pick<TournamentCalendarEvent, 'startsAt' | 'endsAt'>, fetchedAt: string): TournamentCalendarStatus => {
+  const now = parseDate(fetchedAt) ?? Date.now();
+  const startsAt = parseDate(event.startsAt);
+  const endsAt = parseDate(event.endsAt);
+
+  if (startsAt && now < startsAt) return 'upcoming';
+  if (endsAt && now > endsAt) return 'past';
+  return 'current';
 };
 
 const getTournamentStatus = (event: EspnEvent, competition: EspnCompetition, fetchedAt: string): Tournament['status'] => {
@@ -122,8 +141,47 @@ const normalizeCompetitor = (competitor: EspnCompetitor, tournamentStatus: Tourn
   };
 };
 
-export const normalizeEspnScoreboard = (payload: EspnScoreboardResponse, fetchedAt: string): Tournament => {
-  const event = payload.events?.[0];
+export const normalizeEspnCalendar = (payload: EspnScoreboardResponse, fetchedAt: string, seasonYear = 2026): TournamentCalendarEvent[] => {
+  const calendar = payload.leagues?.flatMap((league) => league.calendar ?? []) ?? [];
+
+  return calendar
+    .map((event: EspnCalendarEvent): TournamentCalendarEvent | undefined => {
+      if (!event.id || !event.label || !event.startDate) return undefined;
+      const year = new Date(event.startDate).getUTCFullYear();
+      if (year !== seasonYear) return undefined;
+
+      const normalizedEvent = {
+        source: 'espn' as const,
+        sourceEventId: event.id,
+        name: event.label,
+        startsAt: event.startDate,
+        endsAt: event.endDate,
+        status: 'upcoming' as TournamentCalendarStatus,
+      };
+
+      return {
+        ...normalizedEvent,
+        status: getCalendarStatus(normalizedEvent, fetchedAt),
+      };
+    })
+    .filter((event): event is TournamentCalendarEvent => Boolean(event))
+    .sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt));
+};
+
+export const tournamentFromCalendarEvent = (event: TournamentCalendarEvent, fetchedAt: string): Tournament => ({
+  id: event.sourceEventId,
+  name: event.name,
+  course: 'Leaderboard unavailable',
+  location: 'ESPN PGA calendar',
+  currentRound: 1,
+  status: event.status === 'past' ? 'complete' : event.status === 'upcoming' ? 'scheduled' : 'live',
+  startsAt: event.startsAt,
+  updatedAt: fetchedAt,
+  players: [],
+});
+
+export const normalizeEspnScoreboard = (payload: EspnScoreboardResponse, fetchedAt: string, targetEventId?: string): Tournament => {
+  const event = targetEventId ? payload.events?.find((candidate) => candidate.id === targetEventId) : payload.events?.[0];
   const competition = event?.competitions?.[0];
 
   if (!event || !competition) {

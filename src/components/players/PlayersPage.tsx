@@ -39,7 +39,10 @@ const formatToday = (player: Player): string => formatScoreToPar(getLatestRound(
 
 const getRoundTotal = (player: Player, roundNumber: number): string => {
   const round = player.rounds.find((roundResult) => roundResult.round === roundNumber);
-  return Number.isFinite(round?.totalStrokes) ? String(round?.totalStrokes) : '-';
+  if (!round || !Number.isFinite(round.totalStrokes)) return '-';
+  const hasCompleteHoleData = round.holes.length === 18;
+  const hasSummaryOnlyTotal = round.holes.length === 0 && player.roundStatus === 'complete';
+  return hasCompleteHoleData || hasSummaryOnlyTotal ? String(round.totalStrokes) : '-';
 };
 
 const getTotalStrokes = (player: Player): string => {

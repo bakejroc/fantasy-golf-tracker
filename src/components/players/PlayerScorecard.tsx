@@ -40,11 +40,43 @@ function ScoreMark({ hole }: { hole: HoleResult }) {
 
 const getRoundLabel = (round: RoundResult) => `Round ${round.round}`;
 
+const getLatestRoundNumber = (player: Player): number | undefined =>
+  [...player.rounds]
+    .reverse()
+    .find((round) => round.holes.length > 0 || Number.isFinite(round.totalStrokes) || Number.isFinite(round.scoreToPar))?.round;
+
+const getCompletedHoleNumbers = (player: Player, round: RoundResult): Set<number> | undefined => {
+  if (player.thru === 'F') return undefined;
+  const latestRoundNumber = getLatestRoundNumber(player);
+  if (round.round !== latestRoundNumber) return undefined;
+  if (player.thru <= 0 || player.thru >= round.holes.length) return undefined;
+
+  const startTee = player.startTee ?? 1;
+  const playOrder =
+    startTee === 10
+      ? [...round.holes.filter((hole) => hole.hole >= 10), ...round.holes.filter((hole) => hole.hole < 10)]
+      : [...round.holes].sort((left, right) => left.hole - right.hole);
+
+  return new Set(playOrder.slice(0, player.thru).map((hole) => hole.hole));
+};
+
+const hideUnplayedHole = (hole: HoleResult): HoleResult => ({ ...hole, strokes: undefined, isHoleInOne: false });
+
 export function PlayerScorecard({ player }: PlayerScorecardProps) {
   const roundsWithData = useMemo(() => player.rounds.filter((round) => round.holes.length > 0), [player.rounds]);
   const [selectedRoundNumber, setSelectedRoundNumber] = useState(roundsWithData.at(-1)?.round ?? player.rounds.at(-1)?.round ?? 1);
   const selectedRound = player.rounds.find((round) => round.round === selectedRoundNumber) ?? player.rounds[0];
-  const holes = selectedRound?.holes ?? [];
+  const completedHoleNumbers = selectedRound ? getCompletedHoleNumbers(player, selectedRound) : undefined;
+  const holes = (selectedRound?.holes ?? []).map((hole) =>
+    completedHoleNumbers && !completedHoleNumbers.has(hole.hole) ? hideUnplayedHole(hole) : hole,
+  );
+  const completedHoles = holes.filter((hole) => hole.strokes !== undefined);
+  const displayedTotalStrokes =
+    selectedRound?.totalStrokes && !completedHoleNumbers
+      ? selectedRound.totalStrokes
+      : completedHoles.length > 0
+        ? completedHoles.reduce((sum, hole) => sum + (hole.strokes ?? 0), 0)
+        : undefined;
 
   if (player.rounds.length === 0) {
     return <EmptyState title="Scorecard not available yet" message="This source does not have round-by-round scoring for this player." />;
@@ -102,7 +134,7 @@ export function PlayerScorecard({ player }: PlayerScorecardProps) {
                 {holes.map((hole) => (
                   <td key={hole.hole} className="border-b border-slate-200 px-2 py-2 dark:border-white/10"><ScoreMark hole={hole} /></td>
                 ))}
-                <td className="border-b border-slate-200 px-2 py-2 font-black dark:border-white/10">{selectedRound?.totalStrokes ?? holes.reduce((sum, hole) => sum + (hole.strokes ?? 0), 0)}</td>
+                <td className="border-b border-slate-200 px-2 py-2 font-black dark:border-white/10">{displayedTotalStrokes ?? '-'}</td>
               </tr>
               <tr>
                 <td className="px-2 py-2 text-left font-black text-slate-500">Status</td>

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { DataSourceName, FantasyTeam, Tournament } from '../data/types';
+import type { DataSourceName, FantasyTeam, OutrightPosition, SlateExposure, Tournament } from '../data/types';
 import { getFallbackTeams } from './localStorage';
 import {
   ACTIVE_COMPETITION_ID,
@@ -9,7 +9,7 @@ import {
   getTournamentSourceEventId,
   isLegacySlateOption,
 } from './slateHelpers';
-import type { SlateOption, StorageStatus, TeamRepository } from './types';
+import type { SlateExtras, SlateOption, StorageStatus, TeamRepository } from './types';
 
 interface SupabaseTeamRow {
   id: string;
@@ -44,6 +44,32 @@ interface SupabaseSlateRow {
 
 interface SupabaseTeamWithPlayers extends SupabaseTeamRow {
   team_players?: SupabaseTeamPlayerRow[];
+}
+
+interface SupabaseExposureRow {
+  id: string;
+  slate_id: string;
+  player_name: string;
+  player_key: string;
+  our_exposure?: number | null;
+  field_exposure?: number | null;
+  over_under?: number | null;
+  wave?: string | null;
+  made_cut_note?: string | null;
+  source_row_number?: number | null;
+  created_at: string;
+}
+
+interface SupabaseOutrightRow {
+  id: string;
+  slate_id: string;
+  player_name: string;
+  back_stake: number;
+  price_taken: number;
+  gross_return: number;
+  net_result: number;
+  source_row_number?: number | null;
+  created_at: string;
 }
 
 const createSharedStorageStatus = (): StorageStatus => ({
@@ -95,6 +121,60 @@ export const fantasyTeamsToSupabaseRows = (
       })),
     ),
   };
+};
+
+export const mapSupabaseExposureRowsToSlateExposures = (rows: SupabaseExposureRow[]): SlateExposure[] =>
+  rows.map((row) => ({
+    playerName: row.player_name,
+    playerKey: row.player_key,
+    ourExposure: row.our_exposure ?? undefined,
+    fieldExposure: row.field_exposure ?? undefined,
+    overUnder: row.over_under ?? undefined,
+    wave: row.wave ?? undefined,
+    madeCutNote: row.made_cut_note ?? undefined,
+    sourceRowNumber: row.source_row_number ?? undefined,
+  }));
+
+export const slateExposuresToSupabaseRows = (exposures: SlateExposure[], slateId: string): SupabaseExposureRow[] => {
+  const insertedAt = nowIso();
+  return exposures.map((exposure) => ({
+    id: createId('slate-exposure'),
+    slate_id: slateId,
+    player_name: exposure.playerName,
+    player_key: exposure.playerKey,
+    our_exposure: exposure.ourExposure ?? null,
+    field_exposure: exposure.fieldExposure ?? null,
+    over_under: exposure.overUnder ?? null,
+    wave: exposure.wave ?? null,
+    made_cut_note: exposure.madeCutNote ?? null,
+    source_row_number: exposure.sourceRowNumber ?? null,
+    created_at: insertedAt,
+  }));
+};
+
+export const mapSupabaseOutrightRowsToPositions = (rows: SupabaseOutrightRow[]): OutrightPosition[] =>
+  rows.map((row) => ({
+    playerName: row.player_name,
+    backStake: row.back_stake,
+    priceTaken: row.price_taken,
+    grossReturn: row.gross_return,
+    netResult: row.net_result,
+    sourceRowNumber: row.source_row_number ?? undefined,
+  }));
+
+export const outrightPositionsToSupabaseRows = (positions: OutrightPosition[], slateId: string): SupabaseOutrightRow[] => {
+  const insertedAt = nowIso();
+  return positions.map((position) => ({
+    id: createId('outright-position'),
+    slate_id: slateId,
+    player_name: position.playerName,
+    back_stake: position.backStake,
+    price_taken: position.priceTaken,
+    gross_return: position.grossReturn,
+    net_result: position.netResult,
+    source_row_number: position.sourceRowNumber ?? null,
+    created_at: insertedAt,
+  }));
 };
 
 export const mapSupabaseSlateRowsToOptions = (rows: SupabaseSlateRow[]): SlateOption[] => {
@@ -259,12 +339,57 @@ const saveTeamsToSupabase = async (client: SupabaseClient, teams: FantasyTeam[],
   }
 };
 
+const loadSlateExtrasFromSupabase = async (client: SupabaseClient, requestedSlateId?: string): Promise<SlateExtras> => {
+  const slateId = !requestedSlateId || requestedSlateId === ACTIVE_SLATE_ID ? await ensureActiveSlate(client) : requestedSlateId;
+  const { data: exposureRows, error: exposureError } = await client
+    .from('slate_exposures')
+    .select('id, slate_id, player_name, player_key, our_exposure, field_exposure, over_under, wave, made_cut_note, source_row_number, created_at')
+    .eq('slate_id', slateId)
+    .order('source_row_number', { ascending: true });
+  throwIfError(exposureError, 'Could not load slate exposures');
+
+  const { data: outrightRows, error: outrightError } = await client
+    .from('outright_positions')
+    .select('id, slate_id, player_name, back_stake, price_taken, gross_return, net_result, source_row_number, created_at')
+    .eq('slate_id', slateId)
+    .order('source_row_number', { ascending: true });
+  throwIfError(outrightError, 'Could not load outright positions');
+
+  return {
+    exposures: mapSupabaseExposureRowsToSlateExposures((exposureRows ?? []) as SupabaseExposureRow[]),
+    outrightPositions: mapSupabaseOutrightRowsToPositions((outrightRows ?? []) as SupabaseOutrightRow[]),
+  };
+};
+
+const saveSlateExtrasToSupabase = async (client: SupabaseClient, extras: SlateExtras, requestedSlateId?: string): Promise<void> => {
+  const slateId = !requestedSlateId || requestedSlateId === ACTIVE_SLATE_ID ? await ensureActiveSlate(client) : requestedSlateId;
+
+  const { error: exposureDeleteError } = await client.from('slate_exposures').delete().eq('slate_id', slateId);
+  throwIfError(exposureDeleteError, 'Could not clear slate exposures');
+  const { error: outrightDeleteError } = await client.from('outright_positions').delete().eq('slate_id', slateId);
+  throwIfError(outrightDeleteError, 'Could not clear outright positions');
+
+  const exposureRows = slateExposuresToSupabaseRows(extras.exposures, slateId);
+  if (exposureRows.length > 0) {
+    const { error } = await client.from('slate_exposures').insert(exposureRows);
+    throwIfError(error, 'Could not save slate exposures');
+  }
+
+  const outrightRows = outrightPositionsToSupabaseRows(extras.outrightPositions, slateId);
+  if (outrightRows.length > 0) {
+    const { error } = await client.from('outright_positions').insert(outrightRows);
+    throwIfError(error, 'Could not save outright positions');
+  }
+};
+
 export const createSupabaseRepository = (client: SupabaseClient): TeamRepository => ({
   status: createSharedStorageStatus(),
   listSlates: () => listSlatesFromSupabase(client),
   ensureSlateForTournament: (tournament: Tournament, source: DataSourceName) => ensureTournamentSlate(client, tournament, source),
   loadTeams: (slateId?: string) => loadTeamsFromSupabase(client, slateId),
   saveTeams: (teams: FantasyTeam[], slateId?: string) => saveTeamsToSupabase(client, teams, slateId),
+  loadSlateExtras: (slateId?: string) => loadSlateExtrasFromSupabase(client, slateId),
+  saveSlateExtras: (extras: SlateExtras, slateId?: string) => saveSlateExtrasToSupabase(client, extras, slateId),
   resetTeams: async (slateId?: string) => {
     const teams = getFallbackTeams();
     await saveTeamsToSupabase(client, teams, slateId);

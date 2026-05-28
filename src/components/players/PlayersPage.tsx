@@ -1,6 +1,6 @@
 import { Clock3, Search, Star } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
-import type { Player, TeamSummary, Tournament } from '../../data/types';
+import type { Player, SlateExposure, TeamSummary, Tournament } from '../../data/types';
 import { getPlayerLeaderboardRows, type PlayerSortKey } from '../../utils/dashboard';
 import { getPlayerExposureRows } from '../../utils/exposure';
 import { formatPoints, formatScoreToPar, formatStatus, statusClassName } from '../../utils/formatting';
@@ -13,6 +13,7 @@ interface PlayersPageProps {
   players: Player[];
   summaries: TeamSummary[];
   tournamentStatus: Tournament['status'];
+  slateExposures: SlateExposure[];
 }
 
 const initials = (name: string): string =>
@@ -52,14 +53,14 @@ const getTotalStrokes = (player: Player): string => {
 
 const formatPercent = (value?: number): string => (value === undefined ? '-' : `${value}%`);
 
-export function PlayersPage({ players, summaries, tournamentStatus }: PlayersPageProps) {
+export function PlayersPage({ players, summaries, tournamentStatus, slateExposures }: PlayersPageProps) {
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<PlayerSortKey>('position');
   const [expandedPlayerId, setExpandedPlayerId] = useState<string>();
 
   const exposureByPlayerId = useMemo(
-    () => new Map(getPlayerExposureRows(players, summaries).map((row) => [row.player.id, row])),
-    [players, summaries],
+    () => new Map(getPlayerExposureRows(players, summaries, slateExposures).map((row) => [row.player.id, row])),
+    [players, summaries, slateExposures],
   );
   const trackedPlayerIds = useMemo(() => new Set(summaries.flatMap((summary) => summary.matchedGolferIds)), [summaries]);
   const teeTimeGroups = useMemo(() => {
@@ -139,7 +140,7 @@ export function PlayersPage({ players, summaries, tournamentStatus }: PlayersPag
           <div>
             <h2 className="text-2xl font-black tracking-tight">Players</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Click any player to inspect round and hole scoring. Exposure only appears for players used in fantasy teams.
+              Click any player to inspect round and hole scoring. Exposure comes from fantasy teams and imported Sheet 2 data.
             </p>
           </div>
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px] lg:w-[540px]">
@@ -237,7 +238,7 @@ export function PlayersPage({ players, summaries, tournamentStatus }: PlayersPag
                       </tr>
                       {expandedPlayerId === row.player.id && (
                         <tr>
-                          <td colSpan={14} className="border-b border-slate-100 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.025]">
+                          <td colSpan={15} className="border-b border-slate-100 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.025]">
                             <PlayerScorecard player={row.player} />
                           </td>
                         </tr>

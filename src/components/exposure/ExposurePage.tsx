@@ -1,6 +1,7 @@
-import type { OutrightPosition, Player, TeamSummary } from '../../data/types';
+import type { OutrightPosition, Player, SlateExposure, TeamSummary } from '../../data/types';
 import { getPlayerExposureRows } from '../../utils/exposure';
 import { formatPoints, formatStatus, statusClassName } from '../../utils/formatting';
+import { normalizePlayerName } from '../../utils/playerMatching';
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
 import { EmptyState } from '../ui/EmptyState';
@@ -8,6 +9,7 @@ import { EmptyState } from '../ui/EmptyState';
 interface ExposurePageProps {
   players: Player[];
   summaries: TeamSummary[];
+  slateExposures: SlateExposure[];
   outrightPositions: OutrightPosition[];
 }
 
@@ -18,8 +20,15 @@ const formatMoney = (value: number): string =>
     maximumFractionDigits: 2,
   }).format(value);
 
-export function ExposurePage({ players, summaries, outrightPositions }: ExposurePageProps) {
-  const exposureRows = getPlayerExposureRows(players, summaries);
+const formatPercent = (value?: number): string => (value === undefined ? '-' : `${value}%`);
+
+export function ExposurePage({ players, summaries, slateExposures, outrightPositions }: ExposurePageProps) {
+  const exposureRows = getPlayerExposureRows(players, summaries, slateExposures);
+  const matchedExposureKeys = new Set(players.flatMap((player) => [player.id, normalizePlayerName(player.name)]));
+  const unmatchedImportedExposures = slateExposures.filter((exposure) => !matchedExposureKeys.has(exposure.playerKey));
+  const totalStaked = outrightPositions.reduce((total, position) => total + position.backStake, 0);
+  const bestResult = outrightPositions.length > 0 ? Math.max(...outrightPositions.map((position) => position.netResult)) : 0;
+  const worstBackedResult = outrightPositions.length > 0 ? Math.min(...outrightPositions.map((position) => position.netResult)) : 0;
 
   return (
     <div className="grid gap-5 xl:grid-cols-2">
@@ -27,7 +36,7 @@ export function ExposurePage({ players, summaries, outrightPositions }: Exposure
         <div className="border-b border-slate-200/70 p-5 dark:border-white/10">
           <h2 className="text-2xl font-black tracking-tight">Fantasy exposure</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Our ownership versus field average. Field exposure stays blank until a real source is connected.
+            Our ownership versus field average from the uploaded exposure sheet.
           </p>
         </div>
         {exposureRows.length === 0 ? (
@@ -42,7 +51,8 @@ export function ExposurePage({ players, summaries, outrightPositions }: Exposure
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Player</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Our Exp</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Field Exp</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Leverage</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">O/U</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Wave</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">DK Points</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Status</th>
                 </tr>
@@ -57,14 +67,31 @@ export function ExposurePage({ players, summaries, outrightPositions }: Exposure
                     <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
                       <Chip tone={row.ourExposure >= 50 ? 'warn' : 'good'}>{row.ourExposure}%</Chip>
                     </td>
-                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{row.fieldExposure === undefined ? '' : `${row.fieldExposure}%`}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{row.leverage === undefined ? '' : `${row.leverage > 0 ? '+' : ''}${row.leverage}%`}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(row.fieldExposure)}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(row.leverage)}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{row.wave ?? '-'}</td>
                     <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatPoints(row.dkPoints)}</td>
                     <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-black ${statusClassName(row.player.status)}`}>
                         {formatStatus(row.player.status)}
                       </span>
                     </td>
+                  </tr>
+                ))}
+                {unmatchedImportedExposures.map((exposure) => (
+                  <tr key={exposure.playerKey} className="hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5">
+                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                      <p className="font-black">{exposure.playerName}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Imported exposure only</p>
+                    </td>
+                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                      <Chip tone={(exposure.ourExposure ?? 0) >= 50 ? 'warn' : 'good'}>{formatPercent(exposure.ourExposure)}</Chip>
+                    </td>
+                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(exposure.fieldExposure)}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(exposure.overUnder)}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{exposure.wave ?? '-'}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">-</td>
+                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">-</td>
                   </tr>
                 ))}
               </tbody>
@@ -81,13 +108,28 @@ export function ExposurePage({ players, summaries, outrightPositions }: Exposure
               Import-ready shell for back stake, price taken, and net result if the player wins.
             </p>
           </div>
-          <Chip tone="info">Import later</Chip>
+          <Chip tone="info">Sheet 2</Chip>
         </div>
+        {outrightPositions.length > 0 && (
+          <div className="grid gap-3 border-b border-slate-200/70 p-5 dark:border-white/10 sm:grid-cols-2">
+            <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+              <p className="text-xs font-black uppercase text-slate-500 dark:text-slate-400">Total staked</p>
+              <p className="mt-1 text-2xl font-black">{formatMoney(totalStaked)}</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+              <p className="text-xs font-black uppercase text-slate-500 dark:text-slate-400">Best / worst backed</p>
+              <p className="mt-1 text-2xl font-black">
+                {formatMoney(bestResult)} / {formatMoney(worstBackedResult)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Unbacked winner: {formatMoney(-totalStaked)}</p>
+            </div>
+          </div>
+        )}
         {outrightPositions.length === 0 ? (
           <div className="p-5">
             <EmptyState
-              title="Outright book not connected yet"
-              message="The typed model is ready, but Phase 5 does not import betting positions or live prices."
+              title="No outright bets imported"
+              message="Upload a workbook with stake rows on Sheet 2 to populate the slate outright book."
             />
           </div>
         ) : (
@@ -98,7 +140,8 @@ export function ExposurePage({ players, summaries, outrightPositions }: Exposure
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Player</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Back stake</th>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Price taken</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Net result</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Gross return</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Net if wins</th>
                 </tr>
               </thead>
               <tbody>
@@ -107,6 +150,7 @@ export function ExposurePage({ players, summaries, outrightPositions }: Exposure
                     <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{position.playerName}</td>
                     <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">{formatMoney(position.backStake)}</td>
                     <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">{position.priceTaken}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatMoney(position.grossReturn)}</td>
                     <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatMoney(position.netResult)}</td>
                   </tr>
                 ))}

@@ -64,6 +64,19 @@
 - Added tests for slate helper functions and Supabase slate row mapping.
 - Updated the Supabase schema doc with nullable slate metadata columns.
 
+## Phase 6.5 Changes
+
+- Extended workbook upload so Sheet 1 still imports lineups while Sheet 2 imports exposure and outright book data.
+- Added a pure Sheet 2 parser that finds headers case-insensitively and supports aliases like `Proj Own%`, `Over/Under%`, `EXC Price`, `Stake`, and `To Win`.
+- Added `SlateExposure` and expanded `OutrightPosition` so ownership, wave notes, made-cut notes, gross return, and net result can be saved per slate.
+- Added LocalStorage fallback keys for slate exposures and outright positions.
+- Added Supabase repository methods for loading and replacing slate extras.
+- Added Supabase schema tables for `slate_exposures` and `outright_positions`.
+- Wired imported field ownership and O/U into the Players and Exposure pages.
+- Populated the Exposure page with imported exposure rows even when a player is not used by our teams.
+- Added outright summary cards for total staked, best backed result, worst backed result, and unbacked winner result.
+- Added tests for Sheet 2 parsing, outright netting, exposure helper merging, and Supabase mapping.
+
 ## Beginner Concepts
 
 ### Adapter Pattern
@@ -165,6 +178,26 @@ Golf leaderboards can list players before they tee off. Those players now use a 
 ### Tee Time Data
 
 The player model can now carry tee time, start tee, group id, and round status fields. The Players page shows a tee-time panel only when the selected source provides those fields. This keeps the UI honest: unavailable data gets a clear empty state rather than fake groupings.
+
+### Sheet 2 As Slate Extras
+
+Lineups are teams, but exposure and outright bets describe the slate as a whole. Phase 6.5 stores those as "slate extras" so changing tournament slates also changes the ownership and betting context.
+
+### Header Aliases
+
+Spreadsheet headers can vary slightly week to week. The Sheet 2 parser normalizes header text and accepts aliases, which lets `Proj Own%`, `Field Exp`, or similar labels point to the same internal field.
+
+### Excel Percentages
+
+Excel often stores `65%` as the number `0.65`. The parser converts values under `1` into percentages for display, so `0.65` becomes `65%`.
+
+### Outright Netting
+
+Only one outright bet can win. If one golfer wins, every other stake loses. The app calculates `net if wins` by subtracting total slate stakes from that golfer's gross return.
+
+### Replace-On-Upload Extras
+
+Every successful workbook upload replaces the selected slate's Sheet 2 exposure and outright rows. That avoids mixing last week's ownership or betting positions into this week's tournament.
 
 ## Commands To Run
 

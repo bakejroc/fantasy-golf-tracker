@@ -84,5 +84,18 @@ export interface OutrightPosition {
   playerName: string;
   backStake: number;
   priceTaken: number;
+  grossReturn: number;
   netResult: number;
+  sourceRowNumber?: number;
+}
+
+export interface SlateExposure {
+  playerName: string;
+  playerKey: string;
+  ourExposure?: number;
+  fieldExposure?: number;
+  overUnder?: number;
+  wave?: string;
+  madeCutNote?: string;
+  sourceRowNumber?: number;
 }

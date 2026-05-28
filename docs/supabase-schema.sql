@@ -45,6 +45,38 @@ create table if not exists public.team_players (
 create index if not exists team_players_team_order_idx
   on public.team_players (team_id, sort_order);
 
+create table if not exists public.slate_exposures (
+  id text primary key,
+  slate_id text not null references public.slates(id) on delete cascade,
+  player_name text not null,
+  player_key text not null,
+  our_exposure numeric,
+  field_exposure numeric,
+  over_under numeric,
+  wave text,
+  made_cut_note text,
+  source_row_number integer,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists slate_exposures_slate_idx
+  on public.slate_exposures (slate_id);
+
+create table if not exists public.outright_positions (
+  id text primary key,
+  slate_id text not null references public.slates(id) on delete cascade,
+  player_name text not null,
+  back_stake numeric not null,
+  price_taken numeric not null,
+  gross_return numeric not null,
+  net_result numeric not null,
+  source_row_number integer,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists outright_positions_slate_idx
+  on public.outright_positions (slate_id);
+
 -- Phase 6 tournament-aware slate metadata.
 -- These columns are nullable so existing Phase 4 slates remain valid.
 
@@ -74,8 +106,12 @@ create index if not exists slates_source_event_idx
 -- alter table public.slates enable row level security;
 -- alter table public.teams enable row level security;
 -- alter table public.team_players enable row level security;
+-- alter table public.slate_exposures enable row level security;
+-- alter table public.outright_positions enable row level security;
 
 -- create policy "temporary anon access competitions" on public.competitions for all using (true) with check (true);
 -- create policy "temporary anon access slates" on public.slates for all using (true) with check (true);
 -- create policy "temporary anon access teams" on public.teams for all using (true) with check (true);
 -- create policy "temporary anon access team players" on public.team_players for all using (true) with check (true);
+-- create policy "temporary anon access slate exposures" on public.slate_exposures for all using (true) with check (true);
+-- create policy "temporary anon access outright positions" on public.outright_positions for all using (true) with check (true);

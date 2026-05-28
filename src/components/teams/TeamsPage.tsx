@@ -1,6 +1,6 @@
 import { ChevronDown, FileSpreadsheet, PlusCircle, UploadCloud } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { DataSourceName, FantasyTeam, Player, TeamSummary, Tournament } from '../../data/types';
+import type { DataSourceName, FantasyTeam, OutrightPosition, Player, SlateExposure, TeamSummary, Tournament } from '../../data/types';
 import { Leaderboard } from '../Leaderboard';
 import { LineupImportPanel } from '../LineupImportPanel';
 import { PlayerPicker } from '../PlayerPicker';
@@ -27,8 +27,8 @@ interface TeamsPageProps {
   onDeleteTeam: (teamId: string) => void;
   onAddGolfer: (teamId: string, playerId: string) => void;
   onRemoveGolfer: (teamId: string, playerId: string) => void;
-  onAppendImportedTeams: (teams: FantasyTeam[]) => void;
-  onReplaceImportedTeams: (teams: FantasyTeam[]) => void;
+  onAppendImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => void;
+  onReplaceImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => void;
 }
 
 export function TeamsPage({

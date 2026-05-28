@@ -7,7 +7,7 @@ import { PlayersPage } from '../components/players/PlayersPage';
 import { TeamsPage } from '../components/teams/TeamsPage';
 import { espnSource } from '../data/sources/espnSource';
 import { mockSource } from '../data/sources/mockSource';
-import type { DataSourceName, FantasyTeam, OutrightPosition, Player, TeamSummary, Tournament, TournamentSource } from '../data/types';
+import type { DataSourceName, FantasyTeam, OutrightPosition, Player, SlateExposure, TeamSummary, Tournament, TournamentSource } from '../data/types';
 import { getTeamTotalDraftKings } from '../scoring/draftKings';
 import { createLocalStorageRepository, createLocalStorageStatus } from '../storage/localStorageRepository';
 import { ACTIVE_SLATE_ID, getPreferredSlateId } from '../storage/slateHelpers';
@@ -56,7 +56,8 @@ export default function App() {
   const [slateOptions, setSlateOptions] = useState<SlateOption[]>([]);
   const [selectedSlateId, setSelectedSlateId] = useState(ACTIVE_SLATE_ID);
   const [teams, setTeams] = useState<FantasyTeam[]>([]);
-  const [outrightPositions] = useState<OutrightPosition[]>([]);
+  const [slateExposures, setSlateExposures] = useState<SlateExposure[]>([]);
+  const [outrightPositions, setOutrightPositions] = useState<OutrightPosition[]>([]);
   const [editingTeam, setEditingTeam] = useState<FantasyTeam>();
   const [expandedTeamId, setExpandedTeamId] = useState<string>();
   const [isLoading, setIsLoading] = useState(true);
@@ -105,10 +106,13 @@ export default function App() {
         const options = await repository.listSlates();
         const initialSlateId = getPreferredSlateId(options);
         const loadedTeams = await repository.loadTeams(initialSlateId);
+        const extras = await repository.loadSlateExtras(initialSlateId);
         if (!isActive) return;
         setSlateOptions(options);
         setSelectedSlateId(initialSlateId);
         setTeams(loadedTeams);
+        setSlateExposures(extras.exposures);
+        setOutrightPositions(extras.outrightPositions);
         setStorageStatus(repository.status);
       } catch (caughtError) {
         const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to load.';
@@ -117,12 +121,15 @@ export default function App() {
         );
         const options = await fallbackRepository.listSlates();
         const localTeams = await fallbackRepository.loadTeams();
+        const localExtras = await fallbackRepository.loadSlateExtras();
         if (!isActive) return;
         setTeamRepository(fallbackRepository);
         setStorageStatus(fallbackRepository.status);
         setSlateOptions(options);
         setSelectedSlateId(ACTIVE_SLATE_ID);
         setTeams(localTeams);
+        setSlateExposures(localExtras.exposures);
+        setOutrightPositions(localExtras.outrightPositions);
       } finally {
         if (!isActive) return;
         hasLoadedTeams.current = true;
@@ -164,11 +171,12 @@ export default function App() {
     isLoadingSlateTeams.current = true;
     setIsTeamsLoading(true);
 
-    teamRepository
-      .loadTeams(selectedSlateId)
-      .then((loadedTeams) => {
+    Promise.all([teamRepository.loadTeams(selectedSlateId), teamRepository.loadSlateExtras(selectedSlateId)])
+      .then(([loadedTeams, extras]) => {
         if (!isActive) return;
         setTeams(loadedTeams);
+        setSlateExposures(extras.exposures);
+        setOutrightPositions(extras.outrightPositions);
       })
       .catch(async (caughtError) => {
         const message = caughtError instanceof Error ? caughtError.message : 'Selected slate failed to load.';
@@ -176,12 +184,15 @@ export default function App() {
           createLocalStorageStatus('Selected Supabase slate failed, so this browser is using LocalStorage fallback.', message),
         );
         const localTeams = await fallbackRepository.loadTeams();
+        const localExtras = await fallbackRepository.loadSlateExtras();
         if (!isActive) return;
         setTeamRepository(fallbackRepository);
         setStorageStatus(fallbackRepository.status);
         setSlateOptions(await fallbackRepository.listSlates());
         setSelectedSlateId(ACTIVE_SLATE_ID);
         setTeams(localTeams);
+        setSlateExposures(localExtras.exposures);
+        setOutrightPositions(localExtras.outrightPositions);
       })
       .finally(() => {
         if (!isActive) return;
@@ -290,12 +301,23 @@ export default function App() {
     );
   };
 
-  const handleAppendImportedTeams = (importedTeams: FantasyTeam[]) => {
-    setTeams((currentTeams) => [...currentTeams, ...importedTeams]);
+  const saveImportedExtras = (exposures: SlateExposure[], positions: OutrightPosition[]) => {
+    setSlateExposures(exposures);
+    setOutrightPositions(positions);
+    teamRepository.saveSlateExtras({ exposures, outrightPositions: positions }, selectedSlateId).catch((caughtError) => {
+      const message = caughtError instanceof Error ? caughtError.message : 'Sheet 2 data failed to save.';
+      setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
+    });
   };
 
-  const handleReplaceImportedTeams = (importedTeams: FantasyTeam[]) => {
+  const handleAppendImportedTeams = (importedTeams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => {
+    setTeams((currentTeams) => [...currentTeams, ...importedTeams]);
+    saveImportedExtras(extras.exposures, extras.outrightPositions);
+  };
+
+  const handleReplaceImportedTeams = (importedTeams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => {
     setTeams(importedTeams);
+    saveImportedExtras(extras.exposures, extras.outrightPositions);
     setEditingTeam(undefined);
     setExpandedTeamId(importedTeams[0]?.id);
   };
@@ -408,9 +430,23 @@ export default function App() {
         />
       )}
 
-      {activeTab === 'players' && <PlayersPage players={tournament?.players ?? []} summaries={summaries} tournamentStatus={tournament?.status ?? 'live'} />}
+      {activeTab === 'players' && (
+        <PlayersPage
+          players={tournament?.players ?? []}
+          summaries={summaries}
+          tournamentStatus={tournament?.status ?? 'live'}
+          slateExposures={slateExposures}
+        />
+      )}
 
-      {activeTab === 'exposure' && <ExposurePage players={tournament?.players ?? []} summaries={summaries} outrightPositions={outrightPositions} />}
+      {activeTab === 'exposure' && (
+        <ExposurePage
+          players={tournament?.players ?? []}
+          summaries={summaries}
+          slateExposures={slateExposures}
+          outrightPositions={outrightPositions}
+        />
+      )}
     </AppShell>
   );
 }

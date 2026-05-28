@@ -1,5 +1,6 @@
-import type { Player, TeamSummary } from '../data/types';
+import type { Player, SlateExposure, TeamSummary } from '../data/types';
 import { scorePlayerDraftKings } from '../scoring/draftKings';
+import { normalizePlayerName } from './playerMatching';
 
 export interface PlayerExposureRow {
   player: Player;
@@ -7,6 +8,8 @@ export interface PlayerExposureRow {
   ourExposure: number;
   fieldExposure?: number;
   leverage?: number;
+  wave?: string;
+  madeCutNote?: string;
   dkPoints: number;
 }
 
@@ -24,10 +27,11 @@ const roundPercent = (value: number): number => Math.round(value);
 export const getPlayerExposureRows = (
   players: Player[],
   summaries: TeamSummary[],
-  fieldExposureByPlayerId: Record<string, number> = {},
+  slateExposures: SlateExposure[] = [],
 ): PlayerExposureRow[] => {
   const teamCount = summaries.length;
   const exposureCounts = new Map<string, number>();
+  const importedExposureByKey = new Map(slateExposures.map((exposure) => [exposure.playerKey, exposure]));
 
   for (const summary of summaries) {
     const uniquePlayerIds = new Set(summary.matchedGolferIds);
@@ -40,17 +44,20 @@ export const getPlayerExposureRows = (
     .map((player) => {
       const exposedTeamCount = exposureCounts.get(player.id) ?? 0;
       const ourExposure = teamCount === 0 ? 0 : roundPercent((exposedTeamCount / teamCount) * 100);
-      const fieldExposure = fieldExposureByPlayerId[player.id];
+      const importedExposure = importedExposureByKey.get(player.id) ?? importedExposureByKey.get(normalizePlayerName(player.name));
+      const fieldExposure = importedExposure?.fieldExposure;
       return {
         player,
         teamCount: exposedTeamCount,
-        ourExposure,
+        ourExposure: importedExposure?.ourExposure ?? ourExposure,
         fieldExposure,
-        leverage: fieldExposure === undefined ? undefined : ourExposure - fieldExposure,
+        leverage: importedExposure?.overUnder ?? (fieldExposure === undefined ? undefined : ourExposure - fieldExposure),
+        wave: importedExposure?.wave,
+        madeCutNote: importedExposure?.madeCutNote,
         dkPoints: scorePlayerDraftKings(player).total,
       };
     })
-    .filter((row) => row.teamCount > 0)
+    .filter((row) => row.teamCount > 0 || row.fieldExposure !== undefined || row.leverage !== undefined)
     .sort((left, right) => right.ourExposure - left.ourExposure || right.dkPoints - left.dkPoints);
 };
 

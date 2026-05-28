@@ -74,6 +74,49 @@ describe('exposure helpers', () => {
     expect(row.leverage).toBeUndefined();
   });
 
+  it('combines calculated team exposure with imported field exposure and O/U data', () => {
+    const [row] = getPlayerExposureRows(
+      players,
+      [summary('team-1', ['rory-mcilroy'], ['rory-mcilroy'])],
+      [
+        {
+          playerName: 'Rory McIlroy',
+          playerKey: 'rory-mcilroy',
+          fieldExposure: 28,
+          overUnder: 12,
+          wave: 'AM/PM',
+          madeCutNote: 'Good',
+        },
+      ],
+    );
+
+    expect(row.ourExposure).toBe(100);
+    expect(row.fieldExposure).toBe(28);
+    expect(row.leverage).toBe(12);
+    expect(row.wave).toBe('AM/PM');
+    expect(row.madeCutNote).toBe('Good');
+  });
+
+  it('shows imported exposure rows for players not used in our fantasy teams', () => {
+    const rows = getPlayerExposureRows(players, [], [
+      {
+        playerName: 'Unowned Player',
+        playerKey: 'unowned-player',
+        fieldExposure: 9,
+        overUnder: -2,
+      },
+    ]);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      player: { id: 'unowned-player' },
+      teamCount: 0,
+      ourExposure: 0,
+      fieldExposure: 9,
+      leverage: -2,
+    });
+  });
+
   it('excludes unmatched roster entries from player exposure but counts them in the pulse', () => {
     const pulse = getExposurePulse(players, [
       summary('team-1', ['rory-mcilroy', 'Unknown Golfer'], ['rory-mcilroy'], ['Unknown Golfer']),

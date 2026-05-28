@@ -14,11 +14,13 @@ Fantasy golf tracker built with Vite, React, TypeScript, Tailwind, Vitest, Supab
 - Match stored fantasy roster IDs to live leaderboard players by ID, ESPN source ID, normalized name, or alias fallback.
 - Show unmatched fantasy players instead of silently dropping them from team totals.
 - Upload a weekly DraftKings `.xlsx` lineup workbook, preview parsed lineups, and import them as fantasy teams.
-- Use a polished dashboard with tabs for Dashboard, Teams, Players, and Upload.
+- Use a polished dashboard with tabs for Dashboard, Players, Teams, and Exposure.
 - Search/sort the individual player leaderboard and open player detail views.
 - Toggle persistent light/dark mode.
 - Use a trading-dashboard style interface with Dashboard, Players, Teams, and Exposure pages.
 - View fantasy exposure based on the uploaded/shared team slate.
+- Import Sheet 2 exposure, field ownership, O/U leverage, wave notes, and outright bets from the weekly workbook.
+- Net outright bets correctly by subtracting total slate stakes from each possible winner's gross return.
 
 ## Run Locally
 
@@ -117,8 +119,12 @@ The Phase 4 schema uses beginner-readable tables:
 - `slates`
 - `teams`
 - `team_players`
+- `slate_exposures`
+- `outright_positions`
 
 Phase 6 adds optional tournament metadata to `slates` so teams can be stored against a selected tournament slate instead of only one shared current slate. Re-run `docs/supabase-schema.sql` in Supabase SQL Editor to add the nullable metadata columns safely.
+
+Phase 6.5 adds `slate_exposures` and `outright_positions`. Re-run `docs/supabase-schema.sql` before testing Sheet 2 import against shared Supabase storage. Without those tables, the app will fall back to LocalStorage and show a storage error.
 
 No auth exists yet. For the small-group MVP, this means anyone with the site can update the shared slate if Supabase env vars are configured. Auth and permissions belong in a later phase.
 
@@ -170,28 +176,49 @@ Before saving, the app shows a preview with:
 
 Use **Import lineups** to append imported teams to the current slate, or **Replace current slate** to replace all current teams. Imported golfer names are stored as roster IDs and resolved through the existing player matching system, so ESPN Live and unmatched-player warnings keep working.
 
-## Exposure And Outright Book
+## Sheet 2 Exposure And Outright Book
 
-The Exposure page calculates **our exposure** from the current fantasy teams:
+The workbook importer now reads the first worksheet for lineups and the second/exposure worksheet for ownership and outright positions. The exposure sheet is usually named `Exposures`, but the parser also looks for a sheet with exposure-style headers.
+
+Supported Sheet 2 columns are matched case-insensitively:
+
+- `Player`
+- `Exposure%`
+- `Proj Own%`
+- `Over/Under%`
+- `Wave?`
+- `Made Cut?`
+- `EXC Price`
+- `Stake`
+- `To Win`
+
+The Exposure page calculates **our exposure** from the current fantasy teams when Sheet 2 does not provide it:
 
 ```text
 player used by matched teams / total teams
 ```
 
-Field exposure and leverage are intentionally blank until a real ownership source is added.
+Field exposure comes from `Proj Own%`. O/U and leverage come from `Over/Under%`. Excel percentages like `0.65` display as `65%`.
 
-The outright book has a typed placeholder model:
+The outright book is slate-specific. `To Win` is treated as gross return. Net result is calculated as:
+
+```text
+net if player wins = player's gross return - total stakes across all outright bets
+```
+
+That means if you have two outright bets and only one can win, the winner result includes the loss on the other stake.
+
+The outright model is:
 
 ```ts
 interface OutrightPosition {
   playerName: string;
   backStake: number;
   priceTaken: number;
+  grossReturn: number;
   netResult: number;
 }
 ```
-
-Phase 5 does not import betting positions yet; the table is ready for a future Excel/API import.
 
 ## Netlify Functions
 

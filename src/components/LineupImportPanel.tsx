@@ -1,14 +1,25 @@
 import { FileSpreadsheet, Upload, X } from 'lucide-react';
 import { ChangeEvent, useRef, useState } from 'react';
-import type { FantasyTeam } from '../data/types';
+import type { FantasyTeam, OutrightPosition, SlateExposure } from '../data/types';
 import { importedLineupsToTeams, parseLineupRows, type ImportResult, type RawWorkbookRow } from '../importing/lineupImport';
+import { parseExposureSheetRows, type Sheet2ImportResult } from '../importing/sheet2Import';
 
 interface LineupImportPanelProps {
-  onAppendTeams: (teams: FantasyTeam[]) => void;
-  onReplaceTeams: (teams: FantasyTeam[]) => void;
+  onAppendTeams: (teams: FantasyTeam[], extras: ImportedSlateExtras) => void;
+  onReplaceTeams: (teams: FantasyTeam[], extras: ImportedSlateExtras) => void;
 }
 
-const readWorkbookRows = async (file: File): Promise<RawWorkbookRow[]> => {
+export interface ImportedSlateExtras {
+  exposures: SlateExposure[];
+  outrightPositions: OutrightPosition[];
+}
+
+interface WorkbookImportData {
+  lineupRows: RawWorkbookRow[];
+  exposureRows: RawWorkbookRow[];
+}
+
+const readWorkbookRows = async (file: File): Promise<WorkbookImportData> => {
   const XLSX = await import('xlsx');
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array' });
@@ -17,23 +28,36 @@ const readWorkbookRows = async (file: File): Promise<RawWorkbookRow[]> => {
     throw new Error('Workbook did not contain any worksheets.');
   }
 
-  return XLSX.utils.sheet_to_json<RawWorkbookRow>(workbook.Sheets[firstSheetName], {
-    header: 1,
-    blankrows: true,
-    defval: '',
-  });
+  const exposureSheetName =
+    workbook.SheetNames.find((sheetName) => sheetName.toLowerCase().includes('exposure')) ?? workbook.SheetNames[1];
+
+  const sheetToRows = (sheetName?: string): RawWorkbookRow[] => {
+    if (!sheetName) return [];
+    return XLSX.utils.sheet_to_json<RawWorkbookRow>(workbook.Sheets[sheetName], {
+      header: 1,
+      blankrows: true,
+      defval: '',
+    });
+  };
+
+  return {
+    lineupRows: sheetToRows(firstSheetName),
+    exposureRows: sheetToRows(exposureSheetName),
+  };
 };
 
 export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImportPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string>();
   const [importResult, setImportResult] = useState<ImportResult>();
+  const [sheet2Result, setSheet2Result] = useState<Sheet2ImportResult>();
   const [error, setError] = useState<string>();
   const validCount = importResult?.validLineups.length ?? 0;
 
   const clearImport = () => {
     setFileName(undefined);
     setImportResult(undefined);
+    setSheet2Result(undefined);
     setError(undefined);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -42,6 +66,7 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
     const file = event.target.files?.[0];
     setError(undefined);
     setImportResult(undefined);
+    setSheet2Result(undefined);
     setFileName(file?.name);
 
     if (!file) return;
@@ -52,21 +77,26 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
 
     try {
       const rows = await readWorkbookRows(file);
-      setImportResult(parseLineupRows(rows));
+      setImportResult(parseLineupRows(rows.lineupRows));
+      setSheet2Result(parseExposureSheetRows(rows.exposureRows));
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : 'Workbook could not be parsed.');
     }
   };
 
   const buildTeams = () => importedLineupsToTeams(importResult?.validLineups ?? []);
+  const buildExtras = (): ImportedSlateExtras => ({
+    exposures: sheet2Result?.exposures ?? [],
+    outrightPositions: sheet2Result?.outrightPositions ?? [],
+  });
 
   const appendTeams = () => {
-    onAppendTeams(buildTeams());
+    onAppendTeams(buildTeams(), buildExtras());
     clearImport();
   };
 
   const replaceTeams = () => {
-    onReplaceTeams(buildTeams());
+    onReplaceTeams(buildTeams(), buildExtras());
     clearImport();
   };
 
@@ -99,6 +129,10 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {validCount} valid lineup{validCount === 1 ? '' : 's'} ready from {importResult.rows.length} preview row{importResult.rows.length === 1 ? '' : 's'}.
             </p>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              Sheet 2: {sheet2Result?.exposures.length ?? 0} exposure row{sheet2Result?.exposures.length === 1 ? '' : 's'} /{' '}
+              {sheet2Result?.outrightPositions.length ?? 0} outright stake row{sheet2Result?.outrightPositions.length === 1 ? '' : 's'}.
+            </p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -121,6 +155,11 @@ export function LineupImportPanel({ onAppendTeams, onReplaceTeams }: LineupImpor
               </button>
             </div>
           </div>
+          {sheet2Result && sheet2Result.warnings.length > 0 && (
+            <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+              {sheet2Result.warnings.map((warning) => warning.message).join(' ')}
+            </p>
+          )}
 
           <div className="mt-4 max-h-96 overflow-auto rounded-2xl border border-slate-200 dark:border-white/10">
             <table className="w-full min-w-[820px] border-separate border-spacing-0 text-left text-sm">

@@ -1,7 +1,7 @@
 import type { FantasyTeam } from '../data/types';
 import { normalizePlayerName } from '../utils/playerMatching';
 
-export type ImportWarningCode = 'header-row' | 'empty-row' | 'missing-golfers' | 'extra-golfers';
+export type ImportWarningCode = 'header-row' | 'empty-row' | 'missing-golfers' | 'extra-golfers' | 'missing-column';
 
 export interface ImportWarning {
   code: ImportWarningCode;

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { FantasyTeam } from '../data/types';
 import { matchTeamRoster } from '../utils/playerMatching';
-import { fantasyTeamsToSupabaseRows, mapSupabaseRowsToFantasyTeams, mapSupabaseSlateRowsToOptions } from './supabaseRepository';
+import {
+  fantasyTeamsToSupabaseRows,
+  mapSupabaseExposureRowsToSlateExposures,
+  mapSupabaseOutrightRowsToPositions,
+  mapSupabaseRowsToFantasyTeams,
+  mapSupabaseSlateRowsToOptions,
+  outrightPositionsToSupabaseRows,
+  slateExposuresToSupabaseRows,
+} from './supabaseRepository';
 
 const team: FantasyTeam = {
   id: 'imported-lineup-1',
@@ -120,5 +128,83 @@ describe('Supabase team repository mapping', () => {
     ]);
 
     expect(options).toEqual([]);
+  });
+
+  it('maps slate exposures to and from Supabase rows', () => {
+    const rows = slateExposuresToSupabaseRows(
+      [
+        {
+          playerName: 'Scottie Scheffler',
+          playerKey: 'scottie-scheffler',
+          ourExposure: 65,
+          fieldExposure: 51,
+          overUnder: 14,
+          wave: 'AM/PM',
+          madeCutNote: 'None',
+          sourceRowNumber: 2,
+        },
+      ],
+      'slate-espn-401703485',
+    );
+
+    expect(rows[0]).toMatchObject({
+      slate_id: 'slate-espn-401703485',
+      player_name: 'Scottie Scheffler',
+      player_key: 'scottie-scheffler',
+      our_exposure: 65,
+      field_exposure: 51,
+      over_under: 14,
+      wave: 'AM/PM',
+      made_cut_note: 'None',
+      source_row_number: 2,
+    });
+    expect(mapSupabaseExposureRowsToSlateExposures(rows)).toEqual([
+      {
+        playerName: 'Scottie Scheffler',
+        playerKey: 'scottie-scheffler',
+        ourExposure: 65,
+        fieldExposure: 51,
+        overUnder: 14,
+        wave: 'AM/PM',
+        madeCutNote: 'None',
+        sourceRowNumber: 2,
+      },
+    ]);
+  });
+
+  it('maps outright positions to and from Supabase rows', () => {
+    const rows = outrightPositionsToSupabaseRows(
+      [
+        {
+          playerName: 'Rory McIlroy',
+          backStake: 5,
+          priceTaken: 12,
+          grossReturn: 60,
+          netResult: 53,
+          sourceRowNumber: 3,
+        },
+      ],
+      'slate-espn-401703485',
+    );
+
+    expect(rows[0]).toMatchObject({
+      slate_id: 'slate-espn-401703485',
+      player_name: 'Rory McIlroy',
+      back_stake: 5,
+      price_taken: 12,
+      gross_return: 60,
+      net_result: 53,
+      source_row_number: 3,
+    });
+    expect(mapSupabaseOutrightRowsToPositions(rows)).toEqual([
+      {
+        playerName: 'Rory McIlroy',
+        backStake: 5,
+        priceTaken: 12,
+        grossReturn: 60,
+        netResult: 53,
+        sourceRowNumber: 3,
+      },
+    ]);
   });
 });

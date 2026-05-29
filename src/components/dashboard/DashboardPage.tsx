@@ -123,8 +123,8 @@ export function DashboardPage({
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid gap-5">
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <Card className="rounded-xl p-2.5">
+          <div className="grid auto-rows-min items-start gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <Card className="h-fit self-start rounded-xl p-2.5">
               <div className="flex items-center gap-1.5">
                 <Database size={13} className="text-emerald-500" />
                 <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Tournament</p>
@@ -132,7 +132,7 @@ export function DashboardPage({
               <p className="mt-1 truncate text-sm font-black">{tournament?.name ?? 'Loading'}</p>
               <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{tournament?.course ?? 'Waiting for data'}</p>
             </Card>
-            <Card className="rounded-xl p-2.5">
+            <Card className="h-fit self-start rounded-xl p-2.5">
               <div className="flex items-center gap-1.5">
                 <Users size={13} className="text-sky-500" />
                 <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Players loaded</p>
@@ -142,7 +142,7 @@ export function DashboardPage({
                 {activeCount} active / {scheduledCount} scheduled
               </p>
             </Card>
-            <Card className="rounded-xl p-2.5">
+            <Card className="h-fit self-start rounded-xl p-2.5">
               <div className="flex items-center gap-1.5">
                 <AlertTriangle size={13} className="text-amber-500" />
                 <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Unmatched</p>
@@ -150,7 +150,7 @@ export function DashboardPage({
               <p className="mt-1 text-sm font-black">{pulse.unmatchedSelections}</p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Need match</p>
             </Card>
-            <Card className="rounded-xl p-2.5">
+            <Card className="h-fit self-start rounded-xl p-2.5">
               <div className="flex items-center gap-1.5">
                 <CircleDot size={13} className="text-emerald-500" />
                 <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Last update</p>

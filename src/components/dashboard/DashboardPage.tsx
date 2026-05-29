@@ -121,91 +121,89 @@ export function DashboardPage({
 
       {error && <Card className="border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-950/30 dark:text-rose-200">{error}</Card>}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="grid gap-5">
-          <div className="grid auto-rows-min items-start gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <Card className="h-fit self-start rounded-xl p-2.5">
-              <div className="flex items-center gap-1.5">
-                <Database size={13} className="text-emerald-500" />
-                <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Tournament</p>
-              </div>
-              <p className="mt-1 truncate text-sm font-black">{tournament?.name ?? 'Loading'}</p>
-              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{tournament?.course ?? 'Waiting for data'}</p>
-            </Card>
-            <Card className="h-fit self-start rounded-xl p-2.5">
-              <div className="flex items-center gap-1.5">
-                <Users size={13} className="text-sky-500" />
-                <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Players loaded</p>
-              </div>
-              <p className="mt-1 text-sm font-black">{players.length}</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {activeCount} active / {scheduledCount} scheduled
-              </p>
-            </Card>
-            <Card className="h-fit self-start rounded-xl p-2.5">
-              <div className="flex items-center gap-1.5">
-                <AlertTriangle size={13} className="text-amber-500" />
-                <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Unmatched</p>
-              </div>
-              <p className="mt-1 text-sm font-black">{pulse.unmatchedSelections}</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Need match</p>
-            </Card>
-            <Card className="h-fit self-start rounded-xl p-2.5">
-              <div className="flex items-center gap-1.5">
-                <CircleDot size={13} className="text-emerald-500" />
-                <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Last update</p>
-              </div>
-              <p className="mt-1 text-sm font-black">{lastSuccessfulLoadAt ? new Date(lastSuccessfulLoadAt).toLocaleTimeString() : '-'}</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">{tournament?.status ?? 'No status'}</p>
-            </Card>
-          </div>
-
-          <Card>
-            <div className="flex flex-col gap-3 border-b border-slate-200/70 p-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <BarChart3 size={20} className="text-sky-500" />
-                  <h2 className="text-lg font-black">Individual leaderboard snapshot</h2>
-                </div>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Top 10 players, live hole status and DK points.</p>
-              </div>
-              <button type="button" onClick={() => onTabChange('players')} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]">
-                Open players <ArrowRight size={16} />
-              </button>
+      <div className="grid gap-5">
+        <div className="grid auto-rows-min items-start gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <Card className="h-fit self-start rounded-xl p-2.5">
+            <div className="flex items-center gap-1.5">
+              <Database size={13} className="text-emerald-500" />
+              <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Tournament</p>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-sm">
-                <thead className="bg-slate-50/90 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
-                  <tr>
-                    <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Rank</th>
-                    <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Player</th>
-                    <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Total</th>
-                    <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Thru</th>
-                    <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">DK Pts</th>
-                    <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {topPlayers.map((row, index) => (
-                    <tr key={row.player.id} className="hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5">
-                      <td className="border-b border-slate-100 px-4 py-3 font-black text-slate-400 dark:border-white/10">#{row.player.position ?? index + 1}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{row.player.name}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatScoreToPar(row.player.scoreToPar)}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">{row.player.thru}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatPoints(row.dkPoints)}</td>
-                      <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-black ${statusClassName(row.player.status)}`}>{formatStatus(row.player.status)}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {topPlayers.length === 0 && <div className="p-5"><EmptyState title="No player data loaded" message="Refresh the selected tournament source to populate the live board." /></div>}
+            <p className="mt-1 truncate text-sm font-black">{tournament?.name ?? 'Loading'}</p>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{tournament?.course ?? 'Waiting for data'}</p>
+          </Card>
+          <Card className="h-fit self-start rounded-xl p-2.5">
+            <div className="flex items-center gap-1.5">
+              <Users size={13} className="text-sky-500" />
+              <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Players loaded</p>
             </div>
+            <p className="mt-1 text-sm font-black">{players.length}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {activeCount} active / {scheduledCount} scheduled
+            </p>
+          </Card>
+          <Card className="h-fit self-start rounded-xl p-2.5">
+            <div className="flex items-center gap-1.5">
+              <AlertTriangle size={13} className="text-amber-500" />
+              <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Unmatched</p>
+            </div>
+            <p className="mt-1 text-sm font-black">{pulse.unmatchedSelections}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Need match</p>
+          </Card>
+          <Card className="h-fit self-start rounded-xl p-2.5">
+            <div className="flex items-center gap-1.5">
+              <CircleDot size={13} className="text-emerald-500" />
+              <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Last update</p>
+            </div>
+            <p className="mt-1 text-sm font-black">{lastSuccessfulLoadAt ? new Date(lastSuccessfulLoadAt).toLocaleTimeString() : '-'}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">{tournament?.status ?? 'No status'}</p>
           </Card>
         </div>
 
-        <div className="grid content-start gap-5">
+        <Card>
+          <div className="flex flex-col gap-3 border-b border-slate-200/70 p-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <BarChart3 size={20} className="text-sky-500" />
+                <h2 className="text-lg font-black">Individual leaderboard snapshot</h2>
+              </div>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Top 10 players, live hole status and DK points.</p>
+            </div>
+            <button type="button" onClick={() => onTabChange('players')} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]">
+              Open players <ArrowRight size={16} />
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-sm">
+              <thead className="bg-slate-50/90 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
+                <tr>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Rank</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Player</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Total</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Thru</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">DK Pts</th>
+                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topPlayers.map((row, index) => (
+                  <tr key={row.player.id} className="hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5">
+                    <td className="border-b border-slate-100 px-4 py-3 font-black text-slate-400 dark:border-white/10">#{row.player.position ?? index + 1}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{row.player.name}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatScoreToPar(row.player.scoreToPar)}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">{row.player.thru}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatPoints(row.dkPoints)}</td>
+                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-black ${statusClassName(row.player.status)}`}>{formatStatus(row.player.status)}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {topPlayers.length === 0 && <div className="p-5"><EmptyState title="No player data loaded" message="Refresh the selected tournament source to populate the live board." /></div>}
+          </div>
+        </Card>
+
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
           <Card>
             <div className="border-b border-slate-200/70 p-5 dark:border-white/10">
               <h2 className="text-lg font-black">Risk pulse</h2>
@@ -230,6 +228,7 @@ export function DashboardPage({
               </div>
             </div>
           </Card>
+          <div className="grid content-start gap-5">
           {dataStatusPanel}
           <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
             <button
@@ -245,6 +244,7 @@ export function DashboardPage({
                 ? 'Shared slates protect uploaded lineups. Use workbook replace on the Teams page when you deliberately want to overwrite a slate.'
                 : 'Local demo reset only affects this browser.'}
             </p>
+          </div>
           </div>
         </div>
       </div>

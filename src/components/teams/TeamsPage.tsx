@@ -1,4 +1,4 @@
-import { ChevronDown, FileSpreadsheet, PlusCircle, UploadCloud } from 'lucide-react';
+import { PlusCircle, UploadCloud } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { DataSourceName, FantasyTeam, OutrightPosition, Player, SlateExposure, TeamSummary, Tournament, TournamentCalendarEvent } from '../../data/types';
 import type { SlateOption, StorageStatus } from '../../storage/types';
@@ -124,6 +124,28 @@ export function TeamsPage({
           </div>
         </Card>
 
+        {showUploadTools && (
+          <LineupImportPanel
+            onAppendTeams={onAppendImportedTeams}
+            onReplaceTeams={onReplaceImportedTeams}
+            canImport={canImportToSelectedSlate}
+            targetSlateLabel={targetSlateLabel}
+            requireReplaceConfirmation={storageStatus.isShared}
+          />
+        )}
+
+        {showManualTools && (
+          <div className="grid gap-4">
+            <TeamForm
+              editingTeam={editingTeam}
+              onCreateTeam={onCreateTeam}
+              onUpdateTeam={onUpdateTeam}
+              onCancelEdit={onCancelEdit}
+            />
+            {players.length > 0 && <PlayerPicker teams={teams} players={players} onAddGolfer={onAddGolfer} />}
+          </div>
+        )}
+
         {isLoading && <EmptyState title="Loading leaderboard" message="Tournament data is loading. Team storage remains available while scoring refreshes." />}
         {!isLoading && players.length > 0 && teams.length > 0 && (
           <Leaderboard
@@ -138,52 +160,6 @@ export function TeamsPage({
           <EmptyState title="No fantasy teams yet" message="Import the weekly workbook or create a team manually to populate the leaderboard." />
         )}
         {!isLoading && players.length === 0 && <EmptyState title="No tournament players loaded" message="Refresh ESPN Live or switch to Mock mode from the status panel." />}
-
-        <div className="grid gap-4">
-          <button
-            type="button"
-            onClick={() => setShowUploadTools((current) => !current)}
-            className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-left font-black shadow-sm dark:border-white/10 dark:bg-white/[0.04]"
-          >
-            <span className="inline-flex items-center gap-2">
-              <FileSpreadsheet size={18} className="text-emerald-500" />
-              Workbook import
-            </span>
-            <ChevronDown size={18} className={showUploadTools ? 'rotate-180 transition' : 'transition'} />
-          </button>
-          {showUploadTools && (
-            <LineupImportPanel
-              onAppendTeams={onAppendImportedTeams}
-              onReplaceTeams={onReplaceImportedTeams}
-              canImport={canImportToSelectedSlate}
-              targetSlateLabel={targetSlateLabel}
-              requireReplaceConfirmation={storageStatus.isShared}
-            />
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowManualTools((current) => !current)}
-            className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-left font-black shadow-sm dark:border-white/10 dark:bg-white/[0.04]"
-          >
-            <span className="inline-flex items-center gap-2">
-              <PlusCircle size={18} className="text-sky-500" />
-              Manual team tools
-            </span>
-            <ChevronDown size={18} className={showManualTools ? 'rotate-180 transition' : 'transition'} />
-          </button>
-          {showManualTools && (
-            <div className="grid gap-4">
-              <TeamForm
-                editingTeam={editingTeam}
-                onCreateTeam={onCreateTeam}
-                onUpdateTeam={onUpdateTeam}
-                onCancelEdit={onCancelEdit}
-              />
-              {players.length > 0 && <PlayerPicker teams={teams} players={players} onAddGolfer={onAddGolfer} />}
-            </div>
-          )}
-        </div>
 
         {players.length > 0 && (
           <TeamCards

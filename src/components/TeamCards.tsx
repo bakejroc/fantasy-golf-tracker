@@ -9,6 +9,7 @@ interface TeamCardsProps {
   players: Player[];
   sourceName: DataSourceName;
   tournamentStatus: Tournament['status'];
+  canEdit?: boolean;
   expandedTeamId?: string;
   onExpandedTeamChange: (teamId?: string) => void;
   onEditTeam: (team: FantasyTeam) => void;
@@ -16,7 +17,7 @@ interface TeamCardsProps {
   onRemoveGolfer: (teamId: string, playerId: string) => void;
 }
 
-export function TeamCards({ teams, players, sourceName, tournamentStatus, expandedTeamId, onExpandedTeamChange, onEditTeam, onDeleteTeam, onRemoveGolfer }: TeamCardsProps) {
+export function TeamCards({ teams, players, sourceName, tournamentStatus, canEdit = true, expandedTeamId, onExpandedTeamChange, onEditTeam, onDeleteTeam, onRemoveGolfer }: TeamCardsProps) {
   const fakeTournament = { id: '', name: '', course: '', location: '', currentRound: 1, status: tournamentStatus, startsAt: '', updatedAt: '', players };
 
   if (teams.length === 0) {
@@ -45,10 +46,10 @@ export function TeamCards({ teams, players, sourceName, tournamentStatus, expand
                 </span>
               </button>
               <div className="flex shrink-0 gap-1">
-                <button onClick={() => onEditTeam(team)} className="rounded-full p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]" title="Edit team">
+                <button disabled={!canEdit} onClick={() => onEditTeam(team)} className="rounded-full p-2 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400 dark:text-slate-300 dark:hover:bg-white/[0.06]" title={canEdit ? 'Edit team' : 'Unlock admin mode to edit shared slate'}>
                   <Edit3 size={18} />
                 </button>
-                <button onClick={() => onDeleteTeam(team.id)} className="rounded-full p-2 text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-400/10" title="Delete team">
+                <button disabled={!canEdit} onClick={() => onDeleteTeam(team.id)} className="rounded-full p-2 text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:text-slate-400 dark:text-rose-300 dark:hover:bg-rose-400/10" title={canEdit ? 'Delete team' : 'Unlock admin mode to edit shared slate'}>
                   <Trash2 size={18} />
                 </button>
               </div>
@@ -77,7 +78,7 @@ export function TeamCards({ teams, players, sourceName, tournamentStatus, expand
                                 Pos {player.position ?? '-'} - {formatScoreToPar(player.scoreToPar)} - Thru {player.thru}
                               </p>
                             </div>
-                            <button onClick={() => onRemoveGolfer(team.id, match.rosterId)} className="rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06]" title="Remove golfer">
+                            <button disabled={!canEdit} onClick={() => onRemoveGolfer(team.id, match.rosterId)} className="rounded-full p-2 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400 dark:hover:bg-white/[0.06]" title={canEdit ? 'Remove golfer' : 'Unlock admin mode to edit shared slate'}>
                               <UserMinus size={18} />
                             </button>
                           </div>
@@ -101,7 +102,7 @@ export function TeamCards({ teams, players, sourceName, tournamentStatus, expand
                             <p className="font-semibold">{displayRosterName(match.rosterId)}</p>
                             <p className="text-sm">Unmatched in {sourceName === 'espn' ? 'ESPN Live' : 'mock'} data. Counts as 0 until matched.</p>
                           </div>
-                          <button onClick={() => onRemoveGolfer(team.id, match.rosterId)} className="rounded-full p-2 hover:bg-rose-100 dark:hover:bg-rose-400/10" title="Remove unmatched golfer">
+                          <button disabled={!canEdit} onClick={() => onRemoveGolfer(team.id, match.rosterId)} className="rounded-full p-2 hover:bg-rose-100 disabled:cursor-not-allowed disabled:text-slate-400 dark:hover:bg-rose-400/10" title={canEdit ? 'Remove unmatched golfer' : 'Unlock admin mode to edit shared slate'}>
                             <UserMinus size={18} />
                           </button>
                         </div>

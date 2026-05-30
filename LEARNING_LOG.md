@@ -225,6 +225,16 @@ Historical leaderboards are less reliable than the current live scoreboard. The 
 
 Replacing a shared slate is destructive for everyone using the site. The importer now asks for confirmation before replacing teams plus Sheet 2 data, and the message names the target tournament.
 
+### Phase 8 Admin Safety
+
+Shared Supabase slates are now read-only by default in the UI. Admin mode uses `VITE_ADMIN_PASSCODE` and a session-only browser unlock to allow workbook uploads, slate replacement, manual team edits, deletes, and golfer add/remove actions. LocalStorage fallback remains editable without admin unlock.
+
+This admin passcode is operational safety, not real security. Vite variables are included in browser code, so proper security still requires a future Supabase Auth and Row Level Security phase.
+
+### Audit Logs And Snapshots
+
+Phase 8 adds `upload_audit_logs` and `slate_snapshots` to the Supabase schema. Audit logs record what changed, the source of the change, and counts for teams, unique players, exposure rows, and outright positions. Snapshots store a full slate copy before destructive workbook replacement, so an admin can restore a previous slate if the wrong workbook is uploaded.
+
 ## Commands To Run
 
 ```bash

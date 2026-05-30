@@ -1,7 +1,7 @@
 import { PlusCircle, UploadCloud } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { DataSourceName, FantasyTeam, OutrightPosition, Player, SlateExposure, TeamSummary, Tournament, TournamentCalendarEvent } from '../../data/types';
-import type { SlateOption, StorageStatus } from '../../storage/types';
+import type { SlateAuditLog, SlateOption, SlateSnapshot, StorageStatus } from '../../storage/types';
 import { Leaderboard } from '../Leaderboard';
 import { LineupImportPanel } from '../LineupImportPanel';
 import { PlayerPicker } from '../PlayerPicker';
@@ -9,6 +9,7 @@ import { TeamCards } from '../TeamCards';
 import { TeamForm } from '../TeamForm';
 import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
+import { AdminSafetyPanel } from './AdminSafetyPanel';
 import { SlateManagerPanel } from './SlateManagerPanel';
 
 interface TeamsPageProps {
@@ -30,7 +31,16 @@ interface TeamsPageProps {
   exposureCount: number;
   outrightCount: number;
   canImportToSelectedSlate: boolean;
+  canEditSharedSlate: boolean;
+  hasAdminPasscode: boolean;
+  isAdminUnlocked: boolean;
+  adminDisabledReason?: string;
+  auditLogs: SlateAuditLog[];
+  snapshots: SlateSnapshot[];
   targetSlateLabel: string;
+  onAdminUnlock: (passcode: string) => boolean;
+  onAdminLock: () => void;
+  onRestoreSnapshot: (snapshotId: string) => void;
   onCalendarEventSelect: (eventId: string) => void;
   onCreateTeam: (name: string, manager: string) => void;
   onUpdateTeam: (teamId: string, name: string, manager: string) => void;
@@ -63,7 +73,16 @@ export function TeamsPage({
   exposureCount,
   outrightCount,
   canImportToSelectedSlate,
+  canEditSharedSlate,
+  hasAdminPasscode,
+  isAdminUnlocked,
+  adminDisabledReason,
+  auditLogs,
+  snapshots,
   targetSlateLabel,
+  onAdminUnlock,
+  onAdminLock,
+  onRestoreSnapshot,
   onCalendarEventSelect,
   onCreateTeam,
   onUpdateTeam,
@@ -93,6 +112,17 @@ export function TeamsPage({
           exposureCount={exposureCount}
           outrightCount={outrightCount}
           onEventSelect={onCalendarEventSelect}
+        />
+
+        <AdminSafetyPanel
+          storageStatus={storageStatus}
+          isAdminUnlocked={isAdminUnlocked}
+          hasAdminPasscode={hasAdminPasscode}
+          auditLogs={auditLogs}
+          snapshots={snapshots}
+          onUnlock={onAdminUnlock}
+          onLock={onAdminLock}
+          onRestoreSnapshot={onRestoreSnapshot}
         />
 
         <Card>
@@ -128,9 +158,10 @@ export function TeamsPage({
           <LineupImportPanel
             onAppendTeams={onAppendImportedTeams}
             onReplaceTeams={onReplaceImportedTeams}
-            canImport={canImportToSelectedSlate}
+            canImport={canImportToSelectedSlate && canEditSharedSlate}
             targetSlateLabel={targetSlateLabel}
             requireReplaceConfirmation={storageStatus.isShared}
+            disabledReason={adminDisabledReason}
           />
         )}
 
@@ -138,11 +169,13 @@ export function TeamsPage({
           <div className="grid gap-4">
             <TeamForm
               editingTeam={editingTeam}
+              canEdit={canEditSharedSlate}
+              disabledReason={adminDisabledReason}
               onCreateTeam={onCreateTeam}
               onUpdateTeam={onUpdateTeam}
               onCancelEdit={onCancelEdit}
             />
-            {players.length > 0 && <PlayerPicker teams={teams} players={players} onAddGolfer={onAddGolfer} />}
+            {players.length > 0 && <PlayerPicker teams={teams} players={players} canEdit={canEditSharedSlate} disabledReason={adminDisabledReason} onAddGolfer={onAddGolfer} />}
           </div>
         )}
 
@@ -167,6 +200,7 @@ export function TeamsPage({
             players={players}
             sourceName={selectedSource}
             tournamentStatus={tournamentStatus}
+            canEdit={canEditSharedSlate}
             onEditTeam={onEditTeam}
             expandedTeamId={expandedTeamId}
             onExpandedTeamChange={onExpandedTeamChange}

@@ -11,7 +11,16 @@ import {
   getTournamentSourceEventId,
   isLegacySlateOption,
 } from './slateHelpers';
-import type { SlateExtras, SlateOption, StorageStatus, TeamRepository } from './types';
+import type {
+  SlateAuditInput,
+  SlateAuditLog,
+  SlateExtras,
+  SlateOption,
+  SlateSnapshot,
+  SlateSnapshotState,
+  StorageStatus,
+  TeamRepository,
+} from './types';
 
 interface SupabaseTeamRow {
   id: string;
@@ -74,6 +83,33 @@ interface SupabaseOutrightRow {
   created_at: string;
 }
 
+interface SupabaseAuditRow {
+  id: string;
+  slate_id: string;
+  action: SlateAuditLog['action'];
+  source: SlateAuditLog['source'];
+  message: string;
+  team_count: number;
+  unique_player_count: number;
+  exposure_count: number;
+  outright_count: number;
+  created_at: string;
+}
+
+interface SupabaseSnapshotRow {
+  id: string;
+  slate_id: string;
+  reason: string;
+  team_count: number;
+  unique_player_count: number;
+  exposure_count: number;
+  outright_count: number;
+  teams_json: FantasyTeam[];
+  exposures_json: SlateExposure[];
+  outright_positions_json: OutrightPosition[];
+  created_at: string;
+}
+
 const createSharedStorageStatus = (): StorageStatus => ({
   mode: 'supabase',
   label: 'Shared Supabase storage',
@@ -87,6 +123,15 @@ const createId = (prefix: string): string => {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return `${prefix}-${crypto.randomUUID()}`;
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 };
+
+const countUniquePlayers = (teams: FantasyTeam[]): number => new Set(teams.flatMap((team) => team.golferIds)).size;
+
+const summarizeSlateState = (teams: FantasyTeam[], extras: SlateExtras) => ({
+  team_count: teams.length,
+  unique_player_count: countUniquePlayers(teams),
+  exposure_count: extras.exposures.length,
+  outright_count: extras.outrightPositions.length,
+});
 
 export const mapSupabaseRowsToFantasyTeams = (rows: SupabaseTeamWithPlayers[]): FantasyTeam[] =>
   rows.map((team) => ({
@@ -164,6 +209,32 @@ export const mapSupabaseOutrightRowsToPositions = (rows: SupabaseOutrightRow[]):
     sourceRowNumber: row.source_row_number ?? undefined,
   }));
 
+export const mapSupabaseAuditRowsToLogs = (rows: SupabaseAuditRow[]): SlateAuditLog[] =>
+  rows.map((row) => ({
+    id: row.id,
+    slateId: row.slate_id,
+    action: row.action,
+    source: row.source,
+    message: row.message,
+    teamCount: row.team_count,
+    uniquePlayerCount: row.unique_player_count,
+    exposureCount: row.exposure_count,
+    outrightCount: row.outright_count,
+    createdAt: row.created_at,
+  }));
+
+export const mapSupabaseSnapshotRowsToSnapshots = (rows: SupabaseSnapshotRow[]): SlateSnapshot[] =>
+  rows.map((row) => ({
+    id: row.id,
+    slateId: row.slate_id,
+    reason: row.reason,
+    teamCount: row.team_count,
+    uniquePlayerCount: row.unique_player_count,
+    exposureCount: row.exposure_count,
+    outrightCount: row.outright_count,
+    createdAt: row.created_at,
+  }));
+
 export const outrightPositionsToSupabaseRows = (positions: OutrightPosition[], slateId: string): SupabaseOutrightRow[] => {
   const insertedAt = nowIso();
   return positions.map((position) => ({
@@ -180,7 +251,7 @@ export const outrightPositionsToSupabaseRows = (positions: OutrightPosition[], s
 };
 
 export const mapSupabaseSlateRowsToOptions = (rows: SupabaseSlateRow[]): SlateOption[] => {
-  const options = rows.map((row) => ({
+  return rows.map((row) => ({
     id: row.id,
     label: row.tournament_name ?? row.name,
     detail: row.starts_at ? new Date(row.starts_at).toLocaleDateString() : row.name,
@@ -188,8 +259,6 @@ export const mapSupabaseSlateRowsToOptions = (rows: SupabaseSlateRow[]): SlateOp
     source: row.source ?? undefined,
     sourceEventId: row.source_event_id ?? undefined,
   })).filter((option) => !isLegacySlateOption(option));
-
-  return options.sort((left, right) => Number(right.isCurrent) - Number(left.isCurrent) || left.label.localeCompare(right.label));
 };
 
 const throwIfError = (error: { message: string } | null, action: string) => {
@@ -411,6 +480,99 @@ const saveSlateExtrasToSupabase = async (client: SupabaseClient, extras: SlateEx
   }
 };
 
+const loadAuditLogsFromSupabase = async (client: SupabaseClient, requestedSlateId?: string): Promise<SlateAuditLog[]> => {
+  const slateId = !requestedSlateId || requestedSlateId === ACTIVE_SLATE_ID ? await ensureActiveSlate(client) : requestedSlateId;
+  const { data, error } = await client
+    .from('upload_audit_logs')
+    .select('id, slate_id, action, source, message, team_count, unique_player_count, exposure_count, outright_count, created_at')
+    .eq('slate_id', slateId)
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  throwIfError(error, 'Could not load audit logs');
+  return mapSupabaseAuditRowsToLogs((data ?? []) as SupabaseAuditRow[]);
+};
+
+const recordAuditLogToSupabase = async (client: SupabaseClient, input: SlateAuditInput, requestedSlateId?: string): Promise<void> => {
+  const slateId = !requestedSlateId || requestedSlateId === ACTIVE_SLATE_ID ? await ensureActiveSlate(client) : requestedSlateId;
+  const summary = summarizeSlateState(input.teams, input.extras);
+  const { error } = await client.from('upload_audit_logs').insert({
+    id: createId('audit-log'),
+    slate_id: slateId,
+    action: input.action,
+    source: input.source,
+    message: input.message,
+    ...summary,
+    created_at: nowIso(),
+  });
+
+  throwIfError(error, 'Could not record audit log');
+};
+
+const createSlateSnapshotInSupabase = async (client: SupabaseClient, reason: string, requestedSlateId?: string): Promise<SlateSnapshot> => {
+  const slateId = !requestedSlateId || requestedSlateId === ACTIVE_SLATE_ID ? await ensureActiveSlate(client) : requestedSlateId;
+  const [teams, extras] = await Promise.all([loadTeamsFromSupabase(client, slateId), loadSlateExtrasFromSupabase(client, slateId)]);
+  const summary = summarizeSlateState(teams, extras);
+  const row = {
+    id: createId('slate-snapshot'),
+    slate_id: slateId,
+    reason,
+    ...summary,
+    teams_json: teams,
+    exposures_json: extras.exposures,
+    outright_positions_json: extras.outrightPositions,
+    created_at: nowIso(),
+  };
+
+  const { data, error } = await client
+    .from('slate_snapshots')
+    .insert(row)
+    .select('id, slate_id, reason, team_count, unique_player_count, exposure_count, outright_count, teams_json, exposures_json, outright_positions_json, created_at')
+    .single();
+
+  throwIfError(error, 'Could not create slate snapshot');
+  return mapSupabaseSnapshotRowsToSnapshots([data as SupabaseSnapshotRow])[0];
+};
+
+const loadSlateSnapshotsFromSupabase = async (client: SupabaseClient, requestedSlateId?: string): Promise<SlateSnapshot[]> => {
+  const slateId = !requestedSlateId || requestedSlateId === ACTIVE_SLATE_ID ? await ensureActiveSlate(client) : requestedSlateId;
+  const { data, error } = await client
+    .from('slate_snapshots')
+    .select('id, slate_id, reason, team_count, unique_player_count, exposure_count, outright_count, teams_json, exposures_json, outright_positions_json, created_at')
+    .eq('slate_id', slateId)
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  throwIfError(error, 'Could not load slate snapshots');
+  return mapSupabaseSnapshotRowsToSnapshots((data ?? []) as SupabaseSnapshotRow[]);
+};
+
+const restoreSlateSnapshotInSupabase = async (client: SupabaseClient, snapshotId: string, requestedSlateId?: string): Promise<SlateSnapshotState> => {
+  const slateId = !requestedSlateId || requestedSlateId === ACTIVE_SLATE_ID ? await ensureActiveSlate(client) : requestedSlateId;
+  const { data, error } = await client
+    .from('slate_snapshots')
+    .select('id, slate_id, reason, team_count, unique_player_count, exposure_count, outright_count, teams_json, exposures_json, outright_positions_json, created_at')
+    .eq('id', snapshotId)
+    .single();
+
+  throwIfError(error, 'Could not load slate snapshot');
+  const snapshot = data as SupabaseSnapshotRow;
+  if (snapshot.slate_id !== slateId) {
+    throw new Error('Could not restore slate snapshot: snapshot belongs to a different slate');
+  }
+
+  const teams = snapshot.teams_json ?? [];
+  const extras = {
+    exposures: snapshot.exposures_json ?? [],
+    outrightPositions: snapshot.outright_positions_json ?? [],
+  };
+
+  await saveTeamsToSupabase(client, teams, slateId);
+  await saveSlateExtrasToSupabase(client, extras, slateId);
+
+  return { teams, extras };
+};
+
 export const createSupabaseRepository = (client: SupabaseClient): TeamRepository => ({
   status: createSharedStorageStatus(),
   listSlates: () => listSlatesFromSupabase(client),
@@ -425,4 +587,9 @@ export const createSupabaseRepository = (client: SupabaseClient): TeamRepository
     await saveTeamsToSupabase(client, teams, slateId);
     return teams;
   },
+  loadAuditLogs: (slateId?: string) => loadAuditLogsFromSupabase(client, slateId),
+  recordAuditLog: (input: SlateAuditInput, slateId?: string) => recordAuditLogToSupabase(client, input, slateId),
+  createSlateSnapshot: (reason: string, slateId?: string) => createSlateSnapshotInSupabase(client, reason, slateId),
+  loadSlateSnapshots: (slateId?: string) => loadSlateSnapshotsFromSupabase(client, slateId),
+  restoreSlateSnapshot: (snapshotId: string, slateId?: string) => restoreSlateSnapshotInSupabase(client, snapshotId, slateId),
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TournamentCalendarEvent } from '../data/types';
-import { buildReplaceSlateConfirmation, canWriteSharedTournamentSlate, filterTournamentCalendarEvents } from './slateManager';
+import { buildReplaceSlateConfirmation, canWriteSharedTournamentSlate, filterTournamentCalendarEvents, getDefaultTournamentCalendarEventId } from './slateManager';
 
 const events: TournamentCalendarEvent[] = [
   {
@@ -35,5 +35,13 @@ describe('slate manager helpers', () => {
     expect(canWriteSharedTournamentSlate(true, undefined)).toBe(false);
     expect(canWriteSharedTournamentSlate(true, '401811949')).toBe(true);
     expect(canWriteSharedTournamentSlate(false, undefined)).toBe(true);
+  });
+
+  it('defaults to the current tournament instead of a saved past tournament', () => {
+    expect(getDefaultTournamentCalendarEventId(events, '401811948')).toBe('401811949');
+  });
+
+  it('keeps a saved current or upcoming tournament selection', () => {
+    expect(getDefaultTournamentCalendarEventId(events, '401811949')).toBe('401811949');
   });
 });

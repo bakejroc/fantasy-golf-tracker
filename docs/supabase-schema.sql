@@ -77,6 +77,39 @@ create table if not exists public.outright_positions (
 create index if not exists outright_positions_slate_idx
   on public.outright_positions (slate_id);
 
+create table if not exists public.upload_audit_logs (
+  id text primary key,
+  slate_id text not null references public.slates(id) on delete cascade,
+  action text not null,
+  source text not null,
+  message text not null,
+  team_count integer not null default 0,
+  unique_player_count integer not null default 0,
+  exposure_count integer not null default 0,
+  outright_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists upload_audit_logs_slate_created_idx
+  on public.upload_audit_logs (slate_id, created_at desc);
+
+create table if not exists public.slate_snapshots (
+  id text primary key,
+  slate_id text not null references public.slates(id) on delete cascade,
+  reason text not null,
+  team_count integer not null default 0,
+  unique_player_count integer not null default 0,
+  exposure_count integer not null default 0,
+  outright_count integer not null default 0,
+  teams_json jsonb not null default '[]'::jsonb,
+  exposures_json jsonb not null default '[]'::jsonb,
+  outright_positions_json jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists slate_snapshots_slate_created_idx
+  on public.slate_snapshots (slate_id, created_at desc);
+
 -- Phase 6 tournament-aware slate metadata.
 -- These columns are nullable so existing Phase 4 slates remain valid.
 
@@ -108,6 +141,8 @@ create index if not exists slates_source_event_idx
 -- alter table public.team_players enable row level security;
 -- alter table public.slate_exposures enable row level security;
 -- alter table public.outright_positions enable row level security;
+-- alter table public.upload_audit_logs enable row level security;
+-- alter table public.slate_snapshots enable row level security;
 
 -- create policy "temporary anon access competitions" on public.competitions for all using (true) with check (true);
 -- create policy "temporary anon access slates" on public.slates for all using (true) with check (true);
@@ -115,3 +150,5 @@ create index if not exists slates_source_event_idx
 -- create policy "temporary anon access team players" on public.team_players for all using (true) with check (true);
 -- create policy "temporary anon access slate exposures" on public.slate_exposures for all using (true) with check (true);
 -- create policy "temporary anon access outright positions" on public.outright_positions for all using (true) with check (true);
+-- create policy "temporary anon access upload audit logs" on public.upload_audit_logs for all using (true) with check (true);
+-- create policy "temporary anon access slate snapshots" on public.slate_snapshots for all using (true) with check (true);

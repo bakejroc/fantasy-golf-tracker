@@ -4,9 +4,11 @@ import { matchTeamRoster } from '../utils/playerMatching';
 import {
   fantasyTeamsToSupabaseRows,
   mapSupabaseExposureRowsToSlateExposures,
+  mapSupabaseAuditRowsToLogs,
   mapSupabaseOutrightRowsToPositions,
   mapSupabaseRowsToFantasyTeams,
   mapSupabaseSlateRowsToOptions,
+  mapSupabaseSnapshotRowsToSnapshots,
   outrightPositionsToSupabaseRows,
   slateExposuresToSupabaseRows,
 } from './supabaseRepository';
@@ -206,5 +208,61 @@ describe('Supabase team repository mapping', () => {
         sourceRowNumber: 3,
       },
     ]);
+  });
+
+  it('maps audit log rows into app audit models', () => {
+    const logs = mapSupabaseAuditRowsToLogs([
+      {
+        id: 'audit-1',
+        slate_id: 'slate-espn-401703485',
+        action: 'workbook_replace',
+        source: 'workbook',
+        message: 'Replaced slate.',
+        team_count: 40,
+        unique_player_count: 70,
+        exposure_count: 120,
+        outright_count: 10,
+        created_at: '2026-05-29T10:00:00.000Z',
+      },
+    ]);
+
+    expect(logs[0]).toMatchObject({
+      id: 'audit-1',
+      slateId: 'slate-espn-401703485',
+      action: 'workbook_replace',
+      teamCount: 40,
+      uniquePlayerCount: 70,
+      exposureCount: 120,
+      outrightCount: 10,
+    });
+  });
+
+  it('maps snapshot rows without exposing raw JSON payloads in the summary model', () => {
+    const snapshots = mapSupabaseSnapshotRowsToSnapshots([
+      {
+        id: 'snapshot-1',
+        slate_id: 'slate-espn-401703485',
+        reason: 'Before replace',
+        team_count: 2,
+        unique_player_count: 10,
+        exposure_count: 3,
+        outright_count: 1,
+        teams_json: [team],
+        exposures_json: [],
+        outright_positions_json: [],
+        created_at: '2026-05-29T10:00:00.000Z',
+      },
+    ]);
+
+    expect(snapshots[0]).toEqual({
+      id: 'snapshot-1',
+      slateId: 'slate-espn-401703485',
+      reason: 'Before replace',
+      teamCount: 2,
+      uniquePlayerCount: 10,
+      exposureCount: 3,
+      outrightCount: 1,
+      createdAt: '2026-05-29T10:00:00.000Z',
+    });
   });
 });

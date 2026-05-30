@@ -14,9 +14,10 @@ import { createLocalStorageRepository, createLocalStorageStatus } from '../stora
 import { ACTIVE_SLATE_ID, getPreferredSlateId } from '../storage/slateHelpers';
 import { createTeam } from '../storage/teamFactory';
 import { createTeamRepository } from '../storage/teamRepository';
-import type { SlateOption } from '../storage/types';
+import type { SlateAuditInput, SlateAuditLog, SlateExtras, SlateOption, SlateSnapshot } from '../storage/types';
+import { canWriteForStorageMode, getConfiguredAdminPasscode, loadAdminSession, saveAdminSession, validateAdminPasscode } from '../utils/adminMode';
 import { displayRosterName, getMatchedGolferIds, getUnmatchedRosterIds, matchTeamRoster } from '../utils/playerMatching';
-import { canWriteSharedTournamentSlate, getTournamentCalendarLabel } from '../utils/slateManager';
+import { canWriteSharedTournamentSlate, getDefaultTournamentCalendarEventId, getTournamentCalendarLabel } from '../utils/slateManager';
 
 type SelectableDataSource = Extract<DataSourceName, 'mock' | 'espn'>;
 
@@ -54,8 +55,14 @@ const countStatuses = (team: FantasyTeam, playersById: Map<string, Player>) =>
     { scheduledCount: 0, activeCount: 0, madeCutCount: 0, missedCutCount: 0, withdrawnCount: 0 },
   );
 
+const getSlateExtras = (exposures: SlateExposure[], outrightPositions: OutrightPosition[]): SlateExtras => ({
+  exposures,
+  outrightPositions,
+});
+
 export default function App() {
   const initialRepository = useMemo(() => createTeamRepository(), []);
+  const adminPasscode = useMemo(() => getConfiguredAdminPasscode(), []);
   const [tournament, setTournament] = useState<Tournament>();
   const [selectedSource, setSelectedSource] = useState<SelectableDataSource>('espn');
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
@@ -69,6 +76,9 @@ export default function App() {
   const [teams, setTeams] = useState<FantasyTeam[]>([]);
   const [slateExposures, setSlateExposures] = useState<SlateExposure[]>([]);
   const [outrightPositions, setOutrightPositions] = useState<OutrightPosition[]>([]);
+  const [auditLogs, setAuditLogs] = useState<SlateAuditLog[]>([]);
+  const [snapshots, setSnapshots] = useState<SlateSnapshot[]>([]);
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState(() => loadAdminSession());
   const [editingTeam, setEditingTeam] = useState<FantasyTeam>();
   const [expandedTeamId, setExpandedTeamId] = useState<string>();
   const [isLoading, setIsLoading] = useState(true);
@@ -90,6 +100,8 @@ export default function App() {
     () => slateOptions.find((option) => option.id === selectedSlateId),
     [selectedSlateId, slateOptions],
   );
+  const canEditSharedSlate = canWriteForStorageMode(storageStatus, Boolean(adminPasscode) && isAdminUnlocked);
+  const adminDisabledReason = storageStatus.isShared && !isAdminUnlocked ? 'Unlock admin mode to edit the shared slate.' : undefined;
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -144,8 +156,7 @@ export default function App() {
         if (!isActive) return;
         setCalendarEvents(events);
         setSelectedCalendarEventId((currentEventId) => {
-          if (currentEventId && events.some((event) => event.sourceEventId === currentEventId)) return currentEventId;
-          return events.find((event) => event.status === 'current')?.sourceEventId ?? events.find((event) => event.status === 'upcoming')?.sourceEventId ?? events.at(-1)?.sourceEventId;
+          return getDefaultTournamentCalendarEventId(events, currentEventId);
         });
       })
       .catch((caughtError) => {
@@ -274,6 +285,31 @@ export default function App() {
     };
   }, [selectedSlateId, teamRepository]);
 
+  const refreshSafetyRecords = async () => {
+    if (!storageStatus.isShared) {
+      setAuditLogs([]);
+      setSnapshots([]);
+      return;
+    }
+
+    try {
+      const [nextAuditLogs, nextSnapshots] = await Promise.all([
+        teamRepository.loadAuditLogs(selectedSlateId),
+        teamRepository.loadSlateSnapshots(selectedSlateId),
+      ]);
+      setAuditLogs(nextAuditLogs);
+      setSnapshots(nextSnapshots);
+    } catch (caughtError) {
+      const message = caughtError instanceof Error ? caughtError.message : 'Could not load audit/snapshot data.';
+      setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
+    }
+  };
+
+  useEffect(() => {
+    if (!hasLoadedTeams.current) return;
+    void refreshSafetyRecords();
+  }, [selectedSlateId, storageStatus.isShared, teamRepository]);
+
   useEffect(() => {
     if (!tournament || selectedCalendarEventId || selectedSource !== 'espn' || !storageStatus.isShared) return;
 
@@ -354,13 +390,47 @@ export default function App() {
     [summaries],
   );
 
+  const denySharedWrite = () => {
+    setStorageStatus((currentStatus) => ({
+      ...currentStatus,
+      error: 'Unlock admin mode to edit the shared slate.',
+    }));
+  };
+
+  const recordAudit = (input: SlateAuditInput) => {
+    if (!storageStatus.isShared) return;
+    teamRepository
+      .recordAuditLog(input, selectedSlateId)
+      .then(refreshSafetyRecords)
+      .catch((caughtError) => {
+        const message = caughtError instanceof Error ? caughtError.message : 'Audit log could not be recorded.';
+        setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
+      });
+  };
+
   const handleCreateTeam = (name: string, manager: string) => {
-    setTeams((currentTeams) => [...currentTeams, createTeam(name, manager)]);
+    if (!canEditSharedSlate) {
+      denySharedWrite();
+      return;
+    }
+    const nextTeam = createTeam(name, manager);
+    const nextTeams = [...teams, nextTeam];
+    setTeams(nextTeams);
+    recordAudit({
+      action: 'manual_team_create',
+      source: 'manual',
+      message: `Created ${nextTeam.name}.`,
+      teams: nextTeams,
+      extras: getSlateExtras(slateExposures, outrightPositions),
+    });
   };
 
   const handleUpdateTeam = (teamId: string, name: string, manager: string) => {
-    setTeams((currentTeams) =>
-      currentTeams.map((team) =>
+    if (!canEditSharedSlate) {
+      denySharedWrite();
+      return;
+    }
+    const nextTeams = teams.map((team) =>
         team.id === teamId
           ? {
               ...team,
@@ -369,32 +439,72 @@ export default function App() {
               updatedAt: new Date().toISOString(),
             }
           : team,
-      ),
-    );
+      );
+    setTeams(nextTeams);
     setEditingTeam(undefined);
+    recordAudit({
+      action: 'manual_team_update',
+      source: 'manual',
+      message: `Updated ${name.trim()}.`,
+      teams: nextTeams,
+      extras: getSlateExtras(slateExposures, outrightPositions),
+    });
   };
 
   const handleDeleteTeam = (teamId: string) => {
-    setTeams((currentTeams) => currentTeams.filter((team) => team.id !== teamId));
+    if (!canEditSharedSlate) {
+      denySharedWrite();
+      return;
+    }
+    const deletedTeam = teams.find((team) => team.id === teamId);
+    const nextTeams = teams.filter((team) => team.id !== teamId);
+    setTeams(nextTeams);
     if (editingTeam?.id === teamId) setEditingTeam(undefined);
+    recordAudit({
+      action: 'manual_team_delete',
+      source: 'manual',
+      message: `Deleted ${deletedTeam?.name ?? 'a team'}.`,
+      teams: nextTeams,
+      extras: getSlateExtras(slateExposures, outrightPositions),
+    });
   };
 
   const handleAddGolfer = (teamId: string, playerId: string) => {
-    setTeams((currentTeams) =>
-      currentTeams.map((team) =>
+    if (!canEditSharedSlate) {
+      denySharedWrite();
+      return;
+    }
+    const nextTeams = teams.map((team) =>
         team.id === teamId && !team.golferIds.includes(playerId)
           ? { ...team, golferIds: [...team.golferIds, playerId], updatedAt: new Date().toISOString() }
           : team,
-      ),
-    );
+      );
+    setTeams(nextTeams);
+    recordAudit({
+      action: 'golfer_add',
+      source: 'manual',
+      message: 'Added a golfer to a manual team.',
+      teams: nextTeams,
+      extras: getSlateExtras(slateExposures, outrightPositions),
+    });
   };
 
   const handleRemoveGolfer = (teamId: string, playerId: string) => {
-    setTeams((currentTeams) =>
-      currentTeams.map((team) =>
+    if (!canEditSharedSlate) {
+      denySharedWrite();
+      return;
+    }
+    const nextTeams = teams.map((team) =>
         team.id === teamId ? { ...team, golferIds: team.golferIds.filter((id) => id !== playerId), updatedAt: new Date().toISOString() } : team,
-      ),
-    );
+      );
+    setTeams(nextTeams);
+    recordAudit({
+      action: 'golfer_remove',
+      source: 'manual',
+      message: 'Removed a golfer from a manual team.',
+      teams: nextTeams,
+      extras: getSlateExtras(slateExposures, outrightPositions),
+    });
   };
 
   const saveImportedExtras = (exposures: SlateExposure[], positions: OutrightPosition[]) => {
@@ -407,15 +517,48 @@ export default function App() {
   };
 
   const handleAppendImportedTeams = (importedTeams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => {
-    setTeams((currentTeams) => [...currentTeams, ...importedTeams]);
+    if (!canEditSharedSlate) {
+      denySharedWrite();
+      return;
+    }
+    const nextTeams = [...teams, ...importedTeams];
+    setTeams(nextTeams);
     saveImportedExtras(extras.exposures, extras.outrightPositions);
+    recordAudit({
+      action: 'workbook_append',
+      source: 'workbook',
+      message: `Imported ${importedTeams.length} workbook lineup${importedTeams.length === 1 ? '' : 's'} into ${targetSlateLabel}.`,
+      teams: nextTeams,
+      extras,
+    });
   };
 
-  const handleReplaceImportedTeams = (importedTeams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => {
+  const handleReplaceImportedTeams = async (importedTeams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => {
+    if (!canEditSharedSlate) {
+      denySharedWrite();
+      return;
+    }
+    if (storageStatus.isShared) {
+      try {
+        await teamRepository.createSlateSnapshot(`Before workbook replace for ${targetSlateLabel}`, selectedSlateId);
+        await refreshSafetyRecords();
+      } catch (caughtError) {
+        const message = caughtError instanceof Error ? caughtError.message : 'Snapshot failed, so replace was stopped.';
+        setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
+        return;
+      }
+    }
     setTeams(importedTeams);
     saveImportedExtras(extras.exposures, extras.outrightPositions);
     setEditingTeam(undefined);
     setExpandedTeamId(importedTeams[0]?.id);
+    recordAudit({
+      action: 'workbook_replace',
+      source: 'workbook',
+      message: `Replaced ${targetSlateLabel} with ${importedTeams.length} workbook lineup${importedTeams.length === 1 ? '' : 's'}.`,
+      teams: importedTeams,
+      extras,
+    });
   };
 
   const handleDashboardTeamSelect = (teamId: string) => {
@@ -463,6 +606,45 @@ export default function App() {
     setError(undefined);
     setSelectedCalendarEventId(eventId);
     window.localStorage.setItem(CALENDAR_EVENT_STORAGE_KEY, eventId);
+  };
+
+  const handleAdminUnlock = (passcode: string) => {
+    const isValid = validateAdminPasscode(passcode, adminPasscode);
+    if (isValid) {
+      setIsAdminUnlocked(true);
+      saveAdminSession(true);
+    }
+    return isValid;
+  };
+
+  const handleAdminLock = () => {
+    setIsAdminUnlocked(false);
+    saveAdminSession(false);
+  };
+
+  const handleRestoreSnapshot = async (snapshotId: string) => {
+    if (!canEditSharedSlate) {
+      denySharedWrite();
+      return;
+    }
+
+    try {
+      const restored = await teamRepository.restoreSlateSnapshot(snapshotId, selectedSlateId);
+      setTeams(restored.teams);
+      setSlateExposures(restored.extras.exposures);
+      setOutrightPositions(restored.extras.outrightPositions);
+      recordAudit({
+        action: 'snapshot_restore',
+        source: 'snapshot',
+        message: `Restored a snapshot for ${targetSlateLabel}.`,
+        teams: restored.teams,
+        extras: restored.extras,
+      });
+      await refreshSafetyRecords();
+    } catch (caughtError) {
+      const message = caughtError instanceof Error ? caughtError.message : 'Snapshot restore failed.';
+      setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
+    }
   };
 
   const canImportToSelectedSlate = canWriteSharedTournamentSlate(storageStatus.isShared, selectedCalendarEventId);
@@ -532,7 +714,16 @@ export default function App() {
           exposureCount={slateExposures.length}
           outrightCount={outrightPositions.length}
           canImportToSelectedSlate={canImportToSelectedSlate}
+          canEditSharedSlate={canEditSharedSlate}
+          hasAdminPasscode={Boolean(adminPasscode)}
+          isAdminUnlocked={isAdminUnlocked}
+          adminDisabledReason={adminDisabledReason}
+          auditLogs={auditLogs}
+          snapshots={snapshots}
           targetSlateLabel={targetSlateLabel}
+          onAdminUnlock={handleAdminUnlock}
+          onAdminLock={handleAdminLock}
+          onRestoreSnapshot={handleRestoreSnapshot}
           onCalendarEventSelect={handleCalendarEventSelect}
           onCreateTeam={handleCreateTeam}
           onUpdateTeam={handleUpdateTeam}

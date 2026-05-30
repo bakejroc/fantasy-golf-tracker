@@ -126,7 +126,15 @@ Phase 6 adds optional tournament metadata to `slates` so teams can be stored aga
 
 Phase 6.5 adds `slate_exposures` and `outright_positions`. Re-run `docs/supabase-schema.sql` before testing Sheet 2 import against shared Supabase storage. Without those tables, the app will fall back to LocalStorage and show a storage error.
 
-No auth exists yet. For the small-group MVP, this means anyone with the site can update the shared slate if Supabase env vars are configured. Auth and permissions belong in a later phase.
+Phase 8 adds `upload_audit_logs` and `slate_snapshots`. Re-run `docs/supabase-schema.sql` before using admin audit/snapshot restore against shared Supabase storage.
+
+Add an admin passcode for operational safety:
+
+```text
+VITE_ADMIN_PASSCODE=choose-a-private-passcode
+```
+
+Add it to `.env.local` for local testing and to Netlify environment variables for production. This passcode only gates the app UI so normal visitors do not accidentally overwrite shared slates. It is not true security because Vite browser environment variables are shipped to the browser bundle. Proper enforcement belongs in a later Supabase Auth + Row Level Security phase.
 
 ## Dashboard Navigation
 
@@ -151,7 +159,9 @@ The Data Status panel includes a **Slate** selector.
 
 Workbook imports, manual team edits, player picker changes, and replace/append actions all save to the currently selected slate.
 
-When replacing a shared slate, the app asks for confirmation and names the target tournament. That protects the syndicate from accidentally overwriting another tournament's teams, Sheet 2 ownership, or outright book.
+Shared Supabase slates are read-only by default. Unlock admin mode on the Teams page before uploading workbooks, replacing slates, creating/editing/deleting manual teams, or adding/removing golfers. LocalStorage fallback remains editable without admin unlock.
+
+When replacing a shared slate, the app creates a snapshot first, then asks for confirmation and names the target tournament. The Teams page shows recent audit logs and available snapshots. Admins can restore a full previous slate snapshot if a workbook replacement goes wrong.
 
 Historical leaderboard loading is attempted by ESPN event date/id. If ESPN does not return a usable leaderboard for a selected historical event, the app still lets you manage/upload that tournament slate and shows a clear leaderboard-unavailable state.
 

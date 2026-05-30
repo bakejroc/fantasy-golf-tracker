@@ -6,10 +6,12 @@ import { formatScoreToPar, formatStatus } from '../utils/formatting';
 interface PlayerPickerProps {
   teams: FantasyTeam[];
   players: Player[];
+  canEdit?: boolean;
+  disabledReason?: string;
   onAddGolfer: (teamId: string, playerId: string) => void;
 }
 
-export function PlayerPicker({ teams, players, onAddGolfer }: PlayerPickerProps) {
+export function PlayerPicker({ teams, players, canEdit = true, disabledReason, onAddGolfer }: PlayerPickerProps) {
   const [query, setQuery] = useState('');
   const [teamId, setTeamId] = useState(teams[0]?.id ?? '');
 
@@ -46,6 +48,7 @@ export function PlayerPicker({ teams, players, onAddGolfer }: PlayerPickerProps)
         </select>
       </div>
       <div className="mt-4 grid max-h-80 gap-2 overflow-auto pr-1">
+        {!canEdit && disabledReason && <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{disabledReason}</p>}
         {teams.length === 0 ? (
           <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">Create a team before adding golfers.</p>
         ) : filteredPlayers.length === 0 ? (
@@ -63,9 +66,9 @@ export function PlayerPicker({ teams, players, onAddGolfer }: PlayerPickerProps)
                 </div>
                 <button
                   onClick={() => onAddGolfer(teamId, player.id)}
-                  disabled={selected}
+                  disabled={selected || !canEdit}
                   className="rounded-full bg-slate-950 p-2 text-white disabled:cursor-not-allowed disabled:bg-stone-300 dark:bg-white dark:text-slate-950"
-                  title={selected ? 'Already on team' : 'Add golfer'}
+                  title={!canEdit ? 'Unlock admin mode to edit shared slate' : selected ? 'Already on team' : 'Add golfer'}
                 >
                   <UserPlus size={18} />
                 </button>

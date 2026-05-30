@@ -4,6 +4,7 @@ import type { FantasyTeam, OutrightPosition, SlateExposure } from '../data/types
 import { importedLineupsToTeams, parseLineupRows, type ImportResult, type RawWorkbookRow } from '../importing/lineupImport';
 import { parseExposureSheetRows, type Sheet2ImportResult } from '../importing/sheet2Import';
 import { buildReplaceSlateConfirmation } from '../utils/slateManager';
+import { ConfirmModal } from './ui/ConfirmModal';
 
 interface LineupImportPanelProps {
   onAppendTeams: (teams: FantasyTeam[], extras: ImportedSlateExtras) => void;
@@ -11,6 +12,7 @@ interface LineupImportPanelProps {
   canImport?: boolean;
   targetSlateLabel?: string;
   requireReplaceConfirmation?: boolean;
+  disabledReason?: string;
 }
 
 export interface ImportedSlateExtras {
@@ -56,12 +58,14 @@ export function LineupImportPanel({
   canImport = true,
   targetSlateLabel = 'the selected slate',
   requireReplaceConfirmation = false,
+  disabledReason,
 }: LineupImportPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string>();
   const [importResult, setImportResult] = useState<ImportResult>();
   const [sheet2Result, setSheet2Result] = useState<Sheet2ImportResult>();
   const [error, setError] = useState<string>();
+  const [showReplaceConfirm, setShowReplaceConfirm] = useState(false);
   const validCount = importResult?.validLineups.length ?? 0;
 
   const clearImport = () => {
@@ -114,13 +118,32 @@ export function LineupImportPanel({
       setError('Select a tournament slate before replacing shared storage.');
       return;
     }
-    if (requireReplaceConfirmation && !window.confirm(buildReplaceSlateConfirmation(targetSlateLabel))) return;
+    if (requireReplaceConfirmation) {
+      setShowReplaceConfirm(true);
+      return;
+    }
+    onReplaceTeams(buildTeams(), buildExtras());
+    clearImport();
+  };
+
+  const confirmReplaceTeams = () => {
+    setShowReplaceConfirm(false);
     onReplaceTeams(buildTeams(), buildExtras());
     clearImport();
   };
 
   return (
     <section className="rounded-2xl border border-slate-200/70 bg-white/82 p-4 shadow-soft backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/78">
+      {showReplaceConfirm && (
+        <ConfirmModal
+          title="Replace shared slate?"
+          message={buildReplaceSlateConfirmation(targetSlateLabel)}
+          confirmLabel="Replace slate"
+          isDanger
+          onConfirm={confirmReplaceTeams}
+          onCancel={() => setShowReplaceConfirm(false)}
+        />
+      )}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <FileSpreadsheet size={20} className="text-fairway-700" />
@@ -137,9 +160,10 @@ export function LineupImportPanel({
         <Upload size={24} className="text-slate-500" />
         <span className="mt-2 font-semibold">{fileName ?? 'Choose DraftKings .xlsx workbook'}</span>
         <span className="mt-1 text-sm text-slate-500 dark:text-slate-400">First worksheet only, one lineup per row, six golfers per lineup.</span>
-        <input ref={fileInputRef} type="file" accept=".xlsx" onChange={handleFileChange} className="sr-only" />
+        <input ref={fileInputRef} type="file" accept=".xlsx" onChange={handleFileChange} disabled={!canImport} className="sr-only" />
       </label>
 
+      {!canImport && disabledReason && <p className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{disabledReason}</p>}
       {error && <p className="mt-4 rounded-md bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
 
       {importResult && (

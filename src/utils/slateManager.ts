@@ -26,3 +26,17 @@ export const buildReplaceSlateConfirmation = (targetLabel: string): string =>
 
 export const canWriteSharedTournamentSlate = (isSharedStorage: boolean, selectedCalendarEventId?: string): boolean =>
   !isSharedStorage || Boolean(selectedCalendarEventId);
+
+export const getDefaultTournamentCalendarEventId = (
+  events: TournamentCalendarEvent[],
+  savedEventId?: string,
+): string | undefined => {
+  const savedEvent = savedEventId ? events.find((event) => event.sourceEventId === savedEventId) : undefined;
+  if (savedEvent && savedEvent.status !== 'past') return savedEvent.sourceEventId;
+
+  return (
+    events.find((event) => event.status === 'current')?.sourceEventId ??
+    events.find((event) => event.status === 'upcoming')?.sourceEventId ??
+    [...events].reverse().find((event) => event.status === 'past')?.sourceEventId
+  );
+};

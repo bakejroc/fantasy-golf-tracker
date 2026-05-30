@@ -31,7 +31,7 @@ export function ExposurePage({ players, summaries, slateExposures, outrightPosit
   const worstBackedResult = outrightPositions.length > 0 ? Math.min(...outrightPositions.map((position) => position.netResult)) : 0;
 
   return (
-    <div className="grid gap-5 xl:grid-cols-2">
+    <div className="grid gap-5">
       <Card>
         <div className="border-b border-slate-200/70 p-5 dark:border-white/10">
           <h2 className="text-2xl font-black tracking-tight">Fantasy exposure</h2>
@@ -45,33 +45,33 @@ export function ExposurePage({ players, summaries, slateExposures, outrightPosit
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-sm">
+            <table className="w-full min-w-[680px] border-separate border-spacing-0 text-left text-sm">
               <thead className="bg-slate-50/90 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
                 <tr>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Player</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Our Exp</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Field Exp</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">O/U</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Wave</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">DK Points</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Status</th>
+                  <th className="border-b border-slate-200/70 px-3 py-3 dark:border-white/10">Player</th>
+                  <th className="border-b border-slate-200/70 px-3 py-3 dark:border-white/10">Our Exp</th>
+                  <th className="border-b border-slate-200/70 px-3 py-3 dark:border-white/10">Field Exp</th>
+                  <th className="border-b border-slate-200/70 px-3 py-3 dark:border-white/10">O/U</th>
+                  <th className="border-b border-slate-200/70 px-3 py-3 dark:border-white/10">Wave</th>
+                  <th className="border-b border-slate-200/70 px-3 py-3 dark:border-white/10">DK Points</th>
+                  <th className="sticky right-0 border-b border-slate-200/70 bg-slate-50/95 px-3 py-3 dark:border-white/10 dark:bg-slate-900">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {exposureRows.map((row) => (
                   <tr key={row.player.id} className="hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5">
-                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                    <td className="border-b border-slate-100 px-3 py-3 dark:border-white/10">
                       <p className="font-black">{row.player.name}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{row.teamCount} team{row.teamCount === 1 ? '' : 's'}</p>
                     </td>
-                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                    <td className="border-b border-slate-100 px-3 py-3 dark:border-white/10">
                       <Chip tone={row.ourExposure >= 50 ? 'warn' : 'good'}>{row.ourExposure}%</Chip>
                     </td>
-                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(row.fieldExposure)}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(row.leverage)}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{row.wave ?? '-'}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatPoints(row.dkPoints)}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                    <td className="border-b border-slate-100 px-3 py-3 text-slate-400 dark:border-white/10">{formatPercent(row.fieldExposure)}</td>
+                    <td className="border-b border-slate-100 px-3 py-3 text-slate-400 dark:border-white/10">{formatPercent(row.leverage)}</td>
+                    <td className="border-b border-slate-100 px-3 py-3 text-slate-400 dark:border-white/10">{row.wave ?? '-'}</td>
+                    <td className="border-b border-slate-100 px-3 py-3 font-black dark:border-white/10">{formatPoints(row.dkPoints)}</td>
+                    <td className="sticky right-0 border-b border-slate-100 bg-white/95 px-3 py-3 dark:border-white/10 dark:bg-slate-900">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-black ${statusClassName(row.player.status)}`}>
                         {formatStatus(row.player.status)}
                       </span>
@@ -80,18 +80,18 @@ export function ExposurePage({ players, summaries, slateExposures, outrightPosit
                 ))}
                 {unmatchedImportedExposures.map((exposure) => (
                   <tr key={exposure.playerKey} className="hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5">
-                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                    <td className="border-b border-slate-100 px-3 py-3 dark:border-white/10">
                       <p className="font-black">{exposure.playerName}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">Imported exposure only</p>
                     </td>
-                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                    <td className="border-b border-slate-100 px-3 py-3 dark:border-white/10">
                       <Chip tone={(exposure.ourExposure ?? 0) >= 50 ? 'warn' : 'good'}>{formatPercent(exposure.ourExposure)}</Chip>
                     </td>
-                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(exposure.fieldExposure)}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{formatPercent(exposure.overUnder)}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">{exposure.wave ?? '-'}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">-</td>
-                    <td className="border-b border-slate-100 px-4 py-3 text-slate-400 dark:border-white/10">-</td>
+                    <td className="border-b border-slate-100 px-3 py-3 text-slate-400 dark:border-white/10">{formatPercent(exposure.fieldExposure)}</td>
+                    <td className="border-b border-slate-100 px-3 py-3 text-slate-400 dark:border-white/10">{formatPercent(exposure.overUnder)}</td>
+                    <td className="border-b border-slate-100 px-3 py-3 text-slate-400 dark:border-white/10">{exposure.wave ?? '-'}</td>
+                    <td className="border-b border-slate-100 px-3 py-3 font-black dark:border-white/10">-</td>
+                    <td className="sticky right-0 border-b border-slate-100 bg-white/95 px-3 py-3 text-slate-400 dark:border-white/10 dark:bg-slate-900">-</td>
                   </tr>
                 ))}
               </tbody>

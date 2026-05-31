@@ -19,6 +19,20 @@ const events: TournamentCalendarEvent[] = [
     endsAt: '2026-05-31T07:00Z',
     status: 'current',
   },
+  {
+    source: 'espn',
+    sourceEventId: '401811950',
+    name: 'The Memorial Tournament pres. by Workday',
+    startsAt: '2026-06-04T07:00Z',
+    endsAt: '2026-06-07T07:00Z',
+    status: 'upcoming',
+  },
+];
+
+const betweenWeekEvents: TournamentCalendarEvent[] = [
+  { ...events[0] },
+  { ...events[1], status: 'past' },
+  { ...events[2] },
 ];
 
 describe('slate manager helpers', () => {
@@ -41,7 +55,11 @@ describe('slate manager helpers', () => {
     expect(getDefaultTournamentCalendarEventId(events, '401811948')).toBe('401811949');
   });
 
-  it('keeps a saved current or upcoming tournament selection', () => {
+  it('keeps a saved current tournament selection', () => {
     expect(getDefaultTournamentCalendarEventId(events, '401811949')).toBe('401811949');
+  });
+
+  it('prefers the most recent past event over next week when no event is current', () => {
+    expect(getDefaultTournamentCalendarEventId(betweenWeekEvents, '401811950')).toBe('401811949');
   });
 });

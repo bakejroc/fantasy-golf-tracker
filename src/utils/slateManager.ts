@@ -32,11 +32,12 @@ export const getDefaultTournamentCalendarEventId = (
   savedEventId?: string,
 ): string | undefined => {
   const savedEvent = savedEventId ? events.find((event) => event.sourceEventId === savedEventId) : undefined;
-  if (savedEvent && savedEvent.status !== 'past') return savedEvent.sourceEventId;
+  if (savedEvent?.status === 'current') return savedEvent.sourceEventId;
 
   return (
     events.find((event) => event.status === 'current')?.sourceEventId ??
-    events.find((event) => event.status === 'upcoming')?.sourceEventId ??
-    [...events].reverse().find((event) => event.status === 'past')?.sourceEventId
+    [...events].reverse().find((event) => event.status === 'past')?.sourceEventId ??
+    savedEvent?.sourceEventId ??
+    events.find((event) => event.status === 'upcoming')?.sourceEventId
   );
 };

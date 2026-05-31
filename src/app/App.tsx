@@ -596,6 +596,13 @@ export default function App() {
 
   const handleSlateChange = (slateId: string) => {
     if (slateId === selectedSlateId) return;
+    const nextSlate = slateOptions.find((option) => option.id === slateId);
+    if (nextSlate?.source === 'espn' && nextSlate.sourceEventId) {
+      setSelectedSource('espn');
+      setError(undefined);
+      setSelectedCalendarEventId(nextSlate.sourceEventId);
+      window.localStorage.setItem(CALENDAR_EVENT_STORAGE_KEY, nextSlate.sourceEventId);
+    }
     hasUserSelectedSlate.current = true;
     isLoadingSlateTeams.current = true;
     setSelectedSlateId(slateId);

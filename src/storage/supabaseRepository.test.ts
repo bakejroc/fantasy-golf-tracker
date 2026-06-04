@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { FantasyTeam } from '../data/types';
 import { matchTeamRoster } from '../utils/playerMatching';
 import {
+  createSupabaseTeamId,
   fantasyTeamsToSupabaseRows,
+  getAppTeamIdFromSupabaseId,
   mapSupabaseExposureRowsToSlateExposures,
   mapSupabaseAuditRowsToLogs,
   mapSupabaseOutrightRowsToPositions,
@@ -27,18 +29,28 @@ describe('Supabase team repository mapping', () => {
     const rows = fantasyTeamsToSupabaseRows([team], 'current-slate');
 
     expect(rows.teamRows[0]).toMatchObject({
-      id: 'imported-lineup-1',
+      id: 'current-slate__imported-lineup-1',
       slate_id: 'current-slate',
       name: 'Lineup 1',
       manager: 'Imported slate',
     });
+    expect(rows.teamPlayerRows.every((player) => player.team_id === 'current-slate__imported-lineup-1')).toBe(true);
     expect(rows.teamPlayerRows.map((player) => player.roster_id)).toEqual(['Rory McIlroy', 'scottie-scheffler']);
+  });
+
+  it('scopes repeated imported lineup ids by slate to avoid Supabase primary key collisions', () => {
+    expect(createSupabaseTeamId('slate-espn-401811949', 'imported-lineup-1')).not.toBe(
+      createSupabaseTeamId('slate-espn-401811950', 'imported-lineup-1'),
+    );
+    expect(getAppTeamIdFromSupabaseId('slate-espn-401811950__imported-lineup-1', 'slate-espn-401811950')).toBe(
+      'imported-lineup-1',
+    );
   });
 
   it('maps Supabase rows back into FantasyTeam objects with ordered golfer ids', () => {
     const teams = mapSupabaseRowsToFantasyTeams([
       {
-        id: 'team-1',
+        id: 'current-slate__team-1',
         slate_id: 'current-slate',
         name: 'Shared Team',
         manager: 'Syndicate',
@@ -63,6 +75,7 @@ describe('Supabase team repository mapping', () => {
       },
     ]);
 
+    expect(teams[0].id).toBe('team-1');
     expect(teams[0].golferIds).toEqual(['Rory McIlroy', 'Scottie Scheffler']);
   });
 

@@ -133,9 +133,16 @@ const summarizeSlateState = (teams: FantasyTeam[], extras: SlateExtras) => ({
   outright_count: extras.outrightPositions.length,
 });
 
+export const createSupabaseTeamId = (slateId: string, teamId: string): string => `${slateId}__${teamId}`;
+
+export const getAppTeamIdFromSupabaseId = (teamId: string, slateId: string): string => {
+  const prefix = `${slateId}__`;
+  return teamId.startsWith(prefix) ? teamId.slice(prefix.length) : teamId;
+};
+
 export const mapSupabaseRowsToFantasyTeams = (rows: SupabaseTeamWithPlayers[]): FantasyTeam[] =>
   rows.map((team) => ({
-    id: team.id,
+    id: getAppTeamIdFromSupabaseId(team.id, team.slate_id),
     name: team.name,
     manager: team.manager,
     golferIds: [...(team.team_players ?? [])].sort((left, right) => left.sort_order - right.sort_order).map((player) => player.roster_id),
@@ -151,22 +158,23 @@ export const fantasyTeamsToSupabaseRows = (
 
   return {
     teamRows: teams.map((team) => ({
-      id: team.id,
+      id: createSupabaseTeamId(slateId, team.id),
       slate_id: slateId,
       name: team.name,
       manager: team.manager,
       created_at: team.createdAt,
       updated_at: team.updatedAt,
     })),
-    teamPlayerRows: teams.flatMap((team) =>
-      team.golferIds.map((rosterId, index) => ({
+    teamPlayerRows: teams.flatMap((team) => {
+      const supabaseTeamId = createSupabaseTeamId(slateId, team.id);
+      return team.golferIds.map((rosterId, index) => ({
         id: createId('team-player'),
-        team_id: team.id,
+        team_id: supabaseTeamId,
         roster_id: rosterId,
         sort_order: index,
         created_at: insertedAt,
-      })),
-    ),
+      }));
+    }),
   };
 };
 

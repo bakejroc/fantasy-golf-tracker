@@ -90,6 +90,7 @@ export default function App() {
   const hasLoadedTeams = useRef(false);
   const isLoadingSlateTeams = useRef(false);
   const hasUserSelectedSlate = useRef(false);
+  const lastTeamWriteAt = useRef(0);
 
   const source = sources[selectedSource];
   const selectedCalendarEvent = useMemo(
@@ -225,35 +226,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!hasLoadedTeams.current || isLoadingSlateTeams.current) return;
-
-    let isActive = true;
-    teamRepository.saveTeams(teams, selectedSlateId).catch(async (caughtError) => {
-      const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to save.';
-      const fallbackRepository = createLocalStorageRepository(
-        createLocalStorageStatus('Supabase failed to save, so changes are stored in this browser only.', message),
-      );
-      await fallbackRepository.saveTeams(teams);
-      if (!isActive) return;
-      setTeamRepository(fallbackRepository);
-      setStorageStatus(fallbackRepository.status);
-    });
-
-    return () => {
-      isActive = false;
-    };
-  }, [selectedSlateId, teamRepository, teams]);
-
-  useEffect(() => {
     if (!hasLoadedTeams.current) return;
 
     let isActive = true;
     isLoadingSlateTeams.current = true;
+    const loadStartedAt = Date.now();
     setIsTeamsLoading(true);
 
     Promise.all([teamRepository.loadTeams(selectedSlateId), teamRepository.loadSlateExtras(selectedSlateId)])
       .then(([loadedTeams, extras]) => {
         if (!isActive) return;
+        if (lastTeamWriteAt.current > loadStartedAt) return;
         setTeams(loadedTeams);
         setSlateExposures(extras.exposures);
         setOutrightPositions(extras.outrightPositions);
@@ -408,6 +391,26 @@ export default function App() {
       });
   };
 
+  const persistTeams = async (nextTeams: FantasyTeam[]) => {
+    try {
+      await teamRepository.saveTeams(nextTeams, selectedSlateId);
+      setStorageStatus(teamRepository.status);
+    } catch (caughtError) {
+      const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to save.';
+      const fallbackRepository = createLocalStorageRepository(
+        createLocalStorageStatus('Supabase failed to save, so changes are stored in this browser only.', message),
+      );
+      await fallbackRepository.saveTeams(nextTeams);
+      setTeamRepository(fallbackRepository);
+      setStorageStatus(fallbackRepository.status);
+    }
+  };
+
+  const applyUserTeamChange = (nextTeams: FantasyTeam[]) => {
+    lastTeamWriteAt.current = Date.now();
+    setTeams(nextTeams);
+  };
+
   const handleCreateTeam = (name: string, manager: string) => {
     if (!canEditSharedSlate) {
       denySharedWrite();
@@ -415,7 +418,8 @@ export default function App() {
     }
     const nextTeam = createTeam(name, manager);
     const nextTeams = [...teams, nextTeam];
-    setTeams(nextTeams);
+    applyUserTeamChange(nextTeams);
+    void persistTeams(nextTeams);
     recordAudit({
       action: 'manual_team_create',
       source: 'manual',
@@ -440,8 +444,9 @@ export default function App() {
             }
           : team,
       );
-    setTeams(nextTeams);
+    applyUserTeamChange(nextTeams);
     setEditingTeam(undefined);
+    void persistTeams(nextTeams);
     recordAudit({
       action: 'manual_team_update',
       source: 'manual',
@@ -458,8 +463,9 @@ export default function App() {
     }
     const deletedTeam = teams.find((team) => team.id === teamId);
     const nextTeams = teams.filter((team) => team.id !== teamId);
-    setTeams(nextTeams);
+    applyUserTeamChange(nextTeams);
     if (editingTeam?.id === teamId) setEditingTeam(undefined);
+    void persistTeams(nextTeams);
     recordAudit({
       action: 'manual_team_delete',
       source: 'manual',
@@ -479,7 +485,8 @@ export default function App() {
           ? { ...team, golferIds: [...team.golferIds, playerId], updatedAt: new Date().toISOString() }
           : team,
       );
-    setTeams(nextTeams);
+    applyUserTeamChange(nextTeams);
+    void persistTeams(nextTeams);
     recordAudit({
       action: 'golfer_add',
       source: 'manual',
@@ -497,7 +504,8 @@ export default function App() {
     const nextTeams = teams.map((team) =>
         team.id === teamId ? { ...team, golferIds: team.golferIds.filter((id) => id !== playerId), updatedAt: new Date().toISOString() } : team,
       );
-    setTeams(nextTeams);
+    applyUserTeamChange(nextTeams);
+    void persistTeams(nextTeams);
     recordAudit({
       action: 'golfer_remove',
       source: 'manual',
@@ -522,7 +530,8 @@ export default function App() {
       return;
     }
     const nextTeams = [...teams, ...importedTeams];
-    setTeams(nextTeams);
+    applyUserTeamChange(nextTeams);
+    void persistTeams(nextTeams);
     saveImportedExtras(extras.exposures, extras.outrightPositions);
     recordAudit({
       action: 'workbook_append',
@@ -548,7 +557,8 @@ export default function App() {
         return;
       }
     }
-    setTeams(importedTeams);
+    applyUserTeamChange(importedTeams);
+    await persistTeams(importedTeams);
     saveImportedExtras(extras.exposures, extras.outrightPositions);
     setEditingTeam(undefined);
     setExpandedTeamId(importedTeams[0]?.id);
@@ -578,7 +588,7 @@ export default function App() {
     setIsTeamsLoading(true);
     try {
       const resetTeams = await teamRepository.resetTeams(selectedSlateId);
-      setTeams(resetTeams);
+      applyUserTeamChange(resetTeams);
       setStorageStatus(teamRepository.status);
     } catch (caughtError) {
       const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to reset.';
@@ -588,7 +598,7 @@ export default function App() {
       const localTeams = await fallbackRepository.resetTeams();
       setTeamRepository(fallbackRepository);
       setStorageStatus(fallbackRepository.status);
-      setTeams(localTeams);
+      applyUserTeamChange(localTeams);
     } finally {
       setIsTeamsLoading(false);
     }
@@ -637,7 +647,7 @@ export default function App() {
 
     try {
       const restored = await teamRepository.restoreSlateSnapshot(snapshotId, selectedSlateId);
-      setTeams(restored.teams);
+      applyUserTeamChange(restored.teams);
       setSlateExposures(restored.extras.exposures);
       setOutrightPositions(restored.extras.outrightPositions);
       recordAudit({

@@ -42,12 +42,17 @@ describe('slate manager helpers', () => {
   });
 
   it('builds an explicit shared replace confirmation message', () => {
-    expect(buildReplaceSlateConfirmation('Charles Schwab Challenge')).toContain('teams, Sheet 2 exposures, and outright positions');
+    expect(buildReplaceSlateConfirmation('Charles Schwab Challenge')).toContain('Sheet 2 exposures and outright positions');
   });
 
   it('requires a selected tournament before writing shared slates', () => {
     expect(canWriteSharedTournamentSlate(true, undefined)).toBe(false);
-    expect(canWriteSharedTournamentSlate(true, '401811949')).toBe(true);
+    const selected = { source: 'espn' as const, sourceEventId: '401811949' };
+    expect(canWriteSharedTournamentSlate(true, '401811949')).toBe(false);
+    expect(canWriteSharedTournamentSlate(true, '401811949', { ...selected, sourceEventId: 'previous-event' })).toBe(false);
+    expect(canWriteSharedTournamentSlate(true, '401811949', { ...selected, source: 'mock' })).toBe(false);
+    expect(canWriteSharedTournamentSlate(true, '401811949', selected, true)).toBe(false);
+    expect(canWriteSharedTournamentSlate(true, '401811949', selected)).toBe(true);
     expect(canWriteSharedTournamentSlate(false, undefined)).toBe(true);
   });
 

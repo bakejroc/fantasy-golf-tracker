@@ -25,7 +25,15 @@ export function AppShell({ activeTab, onTabChange, sourceName, storageStatus, th
         theme={theme}
         onToggleTheme={onToggleTheme}
       />
-      <div className="mx-auto max-w-[1440px] px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:pb-8">{children}</div>
+      <div className="mx-auto max-w-[1440px] px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:pb-8">
+        {!storageStatus.isShared && (
+          <p role="status" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100">
+            <strong>{storageStatus.error ? 'Shared storage unavailable.' : 'Local-only slate.'}</strong>{' '}
+            Changes stay in this browser and won’t sync to other people or devices.
+          </p>
+        )}
+        {children}
+      </div>
       <MobileNav activeTab={activeTab} onTabChange={onTabChange} />
     </main>
   );

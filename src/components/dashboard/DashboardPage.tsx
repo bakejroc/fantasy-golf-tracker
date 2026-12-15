@@ -19,6 +19,7 @@ interface DashboardPageProps {
   error?: string;
   dataStatusPanel: ReactNode;
   isTeamsLoading: boolean;
+  isLoading: boolean;
   onResetTeams: () => void;
   onTabChange: (tab: AppTab) => void;
   onTeamSelect: (teamId: string) => void;
@@ -35,6 +36,7 @@ export function DashboardPage({
   error,
   dataStatusPanel,
   isTeamsLoading,
+  isLoading,
   onResetTeams,
   onTabChange,
   onTeamSelect,
@@ -51,9 +53,9 @@ export function DashboardPage({
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]">
         <Card className="p-6 sm:p-7">
           <div className="flex flex-wrap gap-2">
-            <Chip tone={sourceName === 'espn' ? 'good' : 'info'}>
+            <Chip tone={error ? 'warn' : 'info'}>
               <CircleDot size={12} className="mr-1" />
-              {sourceName === 'espn' ? 'ESPN Live connected' : 'Mock mode'}
+              {isLoading ? 'Loading scores' : error ? 'Scores unavailable' : sourceName === 'espn' ? 'ESPN scores' : 'Mock mode'}
             </Chip>
             <Chip tone={storageStatus.isShared ? 'good' : 'warn'}>
               <ShieldCheck size={12} className="mr-1" />
@@ -81,7 +83,7 @@ export function DashboardPage({
               <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Players matched</span>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-              <b className="block text-2xl font-black">{sourceName === 'espn' ? 'Live' : 'Mock'}</b>
+              <b className="block text-2xl font-black">{sourceName === 'espn' ? 'ESPN' : 'Mock'}</b>
               <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Scoring source</span>
             </div>
           </div>

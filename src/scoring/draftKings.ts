@@ -48,24 +48,15 @@ export const getPlacementPoints = (position?: number): number => {
 const isBirdieOrBetter = (par: number, strokes?: number): boolean =>
   Number.isFinite(strokes) && (strokes as number) - par <= -1;
 
+// Classic awards at most one streak bonus per round.
 const countThreeBirdieStreaks = (player: Player): number =>
-  player.rounds.reduce((bonusCount, round) => {
+  player.rounds.filter((round) => {
     let run = 0;
-    let roundBonus = 0;
-
-    round.holes.forEach((hole) => {
-      if (isBirdieOrBetter(hole.par, hole.strokes)) {
-        run += 1;
-        if (run === 3) {
-          roundBonus += 1;
-        }
-      } else {
-        run = 0;
-      }
+    return round.holes.some((hole) => {
+      run = isBirdieOrBetter(hole.par, hole.strokes) ? run + 1 : 0;
+      return run >= 3;
     });
-
-    return bonusCount + roundBonus;
-  }, 0);
+  }).length;
 
 const isBogeyFreeRound = (player: Player): number =>
   player.rounds.filter(

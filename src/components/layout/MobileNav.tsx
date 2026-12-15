@@ -7,11 +7,12 @@ interface MobileNavProps {
 
 export function MobileNav({ activeTab, onTabChange }: MobileNavProps) {
   return (
-    <nav className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-4 gap-2 rounded-3xl border border-slate-200/80 bg-white/88 p-2 shadow-soft backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/88 lg:hidden">
+    <nav aria-label="Tracker navigation" className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-4 gap-2 rounded-3xl border border-slate-200/80 bg-white/88 p-2 shadow-soft backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/88 lg:hidden">
       {navItems.map((item) => (
         <button
           key={item.id}
           type="button"
+          aria-current={activeTab === item.id ? 'page' : undefined}
           onClick={() => onTabChange(item.id)}
           className={`grid place-items-center gap-1 rounded-2xl px-2 py-2 text-[11px] font-black transition ${
             activeTab === item.id

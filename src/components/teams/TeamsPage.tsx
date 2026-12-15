@@ -32,14 +32,11 @@ interface TeamsPageProps {
   outrightCount: number;
   canImportToSelectedSlate: boolean;
   canEditSharedSlate: boolean;
-  hasAdminPasscode: boolean;
   isAdminUnlocked: boolean;
   adminDisabledReason?: string;
   auditLogs: SlateAuditLog[];
   snapshots: SlateSnapshot[];
   targetSlateLabel: string;
-  onAdminUnlock: (passcode: string) => boolean;
-  onAdminLock: () => void;
   onRestoreSnapshot: (snapshotId: string) => void;
   onCalendarEventSelect: (eventId: string) => void;
   onCreateTeam: (name: string, manager: string) => void;
@@ -50,8 +47,8 @@ interface TeamsPageProps {
   onDeleteTeam: (teamId: string) => void;
   onAddGolfer: (teamId: string, playerId: string) => void;
   onRemoveGolfer: (teamId: string, playerId: string) => void;
-  onAppendImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => void;
-  onReplaceImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => void;
+  onAppendImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => Promise<boolean>;
+  onReplaceImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => Promise<boolean>;
 }
 
 export function TeamsPage({
@@ -74,14 +71,11 @@ export function TeamsPage({
   outrightCount,
   canImportToSelectedSlate,
   canEditSharedSlate,
-  hasAdminPasscode,
   isAdminUnlocked,
   adminDisabledReason,
   auditLogs,
   snapshots,
   targetSlateLabel,
-  onAdminUnlock,
-  onAdminLock,
   onRestoreSnapshot,
   onCalendarEventSelect,
   onCreateTeam,
@@ -117,11 +111,8 @@ export function TeamsPage({
         <AdminSafetyPanel
           storageStatus={storageStatus}
           isAdminUnlocked={isAdminUnlocked}
-          hasAdminPasscode={hasAdminPasscode}
           auditLogs={auditLogs}
           snapshots={snapshots}
-          onUnlock={onAdminUnlock}
-          onLock={onAdminLock}
           onRestoreSnapshot={onRestoreSnapshot}
         />
 
@@ -156,6 +147,7 @@ export function TeamsPage({
 
         {showUploadTools && (
           <LineupImportPanel
+            key={`${selectedSlate?.id ?? 'local'}:${selectedCalendarEventId ?? 'none'}`}
             onAppendTeams={onAppendImportedTeams}
             onReplaceTeams={onReplaceImportedTeams}
             canImport={canImportToSelectedSlate && canEditSharedSlate}

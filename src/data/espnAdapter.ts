@@ -141,7 +141,7 @@ const normalizeCompetitor = (competitor: EspnCompetitor, tournamentStatus: Tourn
   };
 };
 
-export const normalizeEspnCalendar = (payload: EspnScoreboardResponse, fetchedAt: string, seasonYear = 2026): TournamentCalendarEvent[] => {
+export const normalizeEspnCalendar = (payload: EspnScoreboardResponse, fetchedAt: string, seasonYear = new Date(fetchedAt).getUTCFullYear()): TournamentCalendarEvent[] => {
   const calendar = payload.leagues?.flatMap((league) => league.calendar ?? []) ?? [];
 
   return calendar

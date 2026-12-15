@@ -82,6 +82,20 @@ describe('DraftKings golf scoring', () => {
     expect(score.holeInOneBonus).toBe(5);
   });
 
+  it('awards at most one streak per round and resets across gaps and rounds', () => {
+    const makeRound = (round: number, strokes: Array<number | undefined>) => ({
+      round,
+      holes: strokes.map((value, index) => ({ round, hole: index + 1, par: 4, strokes: value })),
+    });
+    const first = makeRound(1, [3, 3, 3, 4, 3, 3, 3]);
+    const gap = makeRound(2, [3, 3, undefined, 3, 3]);
+    const third = makeRound(3, [3, 2, 3, 3]);
+
+    expect(scorePlayerDraftKings(basePlayer({ rounds: [first] })).streakBonus).toBe(3);
+    expect(scorePlayerDraftKings(basePlayer({ rounds: [gap] })).streakBonus).toBe(0);
+    expect(scorePlayerDraftKings(basePlayer({ rounds: [first, gap, third] })).streakBonus).toBe(6);
+  });
+
   it('does not award placement points to withdrawn players', () => {
     const player = basePlayer({ status: 'withdrawn', position: 1 });
 

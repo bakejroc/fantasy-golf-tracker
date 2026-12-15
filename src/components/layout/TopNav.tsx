@@ -61,8 +61,8 @@ export function TopNav({ activeTab, onTabChange, sourceName, storageStatus, them
 
         <div className="flex shrink-0 items-center gap-2">
           <span className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white/75 px-3 py-2 text-xs font-black text-slate-600 shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 sm:inline-flex">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_5px_rgba(45,212,191,0.15)]" />
-            {sourceName === 'espn' ? 'ESPN Live' : 'Mock'}
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-sky-400" />
+            {sourceName === 'espn' ? 'ESPN scores' : 'Mock'}
           </span>
           <span className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white/75 px-3 py-2 text-xs font-black text-slate-600 shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 md:inline-flex">
             <ShieldCheck size={14} className={storageStatus.isShared ? 'text-emerald-500' : 'text-amber-500'} />

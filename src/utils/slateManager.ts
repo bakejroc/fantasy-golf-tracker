@@ -1,4 +1,5 @@
 import type { TournamentCalendarEvent, TournamentCalendarStatus } from '../data/types';
+import type { SlateOption } from '../storage/types';
 
 export type SlateManagerFilter = 'all' | TournamentCalendarStatus;
 
@@ -22,10 +23,17 @@ export const getTournamentCalendarLabel = (event?: TournamentCalendarEvent): str
   event ? `${event.name} (${new Date(event.startsAt).toLocaleDateString()})` : 'No tournament selected';
 
 export const buildReplaceSlateConfirmation = (targetLabel: string): string =>
-  `Replace the selected slate for ${targetLabel}? This will replace teams, Sheet 2 exposures, and outright positions for that tournament.`;
+  `Replace the selected slate for ${targetLabel}? This replaces teams and, if included in the workbook, the Sheet 2 exposures and outright positions for that tournament.`;
 
-export const canWriteSharedTournamentSlate = (isSharedStorage: boolean, selectedCalendarEventId?: string): boolean =>
-  !isSharedStorage || Boolean(selectedCalendarEventId);
+export const canWriteSharedTournamentSlate = (
+  isSharedStorage: boolean,
+  selectedCalendarEventId?: string,
+  loadedSlate?: Pick<SlateOption, 'source' | 'sourceEventId'>,
+  isLoading = false,
+): boolean => !isSharedStorage || (
+  !isLoading && Boolean(selectedCalendarEventId)
+  && loadedSlate?.source === 'espn' && loadedSlate.sourceEventId === selectedCalendarEventId
+);
 
 export const getDefaultTournamentCalendarEventId = (
   events: TournamentCalendarEvent[],

@@ -50,9 +50,23 @@ export const espnSource: TournamentSource = {
     });
   },
   fetchCalendar: async () => {
-    const fetchedAt = new Date().toISOString();
-    const payload = await fetchScoreboardPayload();
-    return normalizeEspnCalendar(payload as EspnScoreboardResponse, fetchedAt);
+    const now = new Date();
+    const fetchedAt = now.toISOString();
+    const year = now.getUTCFullYear();
+    // Load next season in December so an operator can prepare the first slate early.
+    const years = now.getUTCMonth() === 11 ? [year, year + 1] : [year];
+    const results = await Promise.allSettled(years.map(async (seasonYear) => {
+      const payload = await fetchScoreboardPayload(String(seasonYear));
+      return normalizeEspnCalendar(payload as EspnScoreboardResponse, fetchedAt, seasonYear);
+    }));
+    const events = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+    if (!events.length) {
+      const failure = results.find((result) => result.status === 'rejected');
+      if (failure?.status === 'rejected') throw failure.reason;
+      throw new Error('ESPN returned no events for the requested PGA calendar.');
+    }
+    const byId = new Map(events.map((event) => [event.sourceEventId, event]));
+    return [...byId.values()].sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt));
   },
   fetchTournamentForCalendarEvent: async (event: TournamentCalendarEvent) => {
     const fetchedAt = new Date().toISOString();

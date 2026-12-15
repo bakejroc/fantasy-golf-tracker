@@ -7,8 +7,8 @@ import { buildReplaceSlateConfirmation } from '../utils/slateManager';
 import { ConfirmModal } from './ui/ConfirmModal';
 
 interface LineupImportPanelProps {
-  onAppendTeams: (teams: FantasyTeam[], extras: ImportedSlateExtras) => void;
-  onReplaceTeams: (teams: FantasyTeam[], extras: ImportedSlateExtras) => void;
+  onAppendTeams: (teams: FantasyTeam[], extras: ImportedSlateExtras) => Promise<boolean>;
+  onReplaceTeams: (teams: FantasyTeam[], extras: ImportedSlateExtras) => Promise<boolean>;
   canImport?: boolean;
   targetSlateLabel?: string;
   requireReplaceConfirmation?: boolean;
@@ -66,6 +66,8 @@ export function LineupImportPanel({
   const [sheet2Result, setSheet2Result] = useState<Sheet2ImportResult>();
   const [error, setError] = useState<string>();
   const [showReplaceConfirm, setShowReplaceConfirm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
   const validCount = importResult?.validLineups.length ?? 0;
 
   const clearImport = () => {
@@ -104,32 +106,30 @@ export function LineupImportPanel({
     outrightPositions: sheet2Result?.outrightPositions ?? [],
   });
 
-  const appendTeams = () => {
-    if (!canImport) {
-      setError('Select a tournament slate before importing to shared storage.');
-      return;
+  const save = async (handler: typeof onAppendTeams) => {
+    if (!canImport || saveInFlight.current || validCount === 0) return;
+    saveInFlight.current = true;
+    setSaving(true);
+    setError(undefined);
+    try {
+      if (await handler(buildTeams(), buildExtras())) clearImport();
+    } catch {
+      setError('Upload did not complete. Verify the selected slate before retrying.');
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
     }
-    onAppendTeams(buildTeams(), buildExtras());
-    clearImport();
   };
 
+  const appendTeams = () => { void save(onAppendTeams); };
   const replaceTeams = () => {
-    if (!canImport) {
-      setError('Select a tournament slate before replacing shared storage.');
-      return;
-    }
-    if (requireReplaceConfirmation) {
-      setShowReplaceConfirm(true);
-      return;
-    }
-    onReplaceTeams(buildTeams(), buildExtras());
-    clearImport();
+    if (!canImport || saveInFlight.current) return;
+    if (requireReplaceConfirmation) setShowReplaceConfirm(true);
+    else void save(onReplaceTeams);
   };
-
   const confirmReplaceTeams = () => {
     setShowReplaceConfirm(false);
-    onReplaceTeams(buildTeams(), buildExtras());
-    clearImport();
+    void save(onReplaceTeams);
   };
 
   return (
@@ -150,7 +150,7 @@ export function LineupImportPanel({
           <h2 className="text-lg font-black">Upload weekly lineups</h2>
         </div>
         {importResult && (
-          <button type="button" onClick={clearImport} className="rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06]" title="Cancel import">
+          <button type="button" onClick={clearImport} disabled={saving} className="rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06]" title="Cancel import">
             <X size={18} />
           </button>
         )}
@@ -160,10 +160,11 @@ export function LineupImportPanel({
         <Upload size={24} className="text-slate-500" />
         <span className="mt-2 font-semibold">{fileName ?? 'Choose DraftKings .xlsx workbook'}</span>
         <span className="mt-1 text-sm text-slate-500 dark:text-slate-400">First worksheet only, one lineup per row, six golfers per lineup.</span>
-        <input ref={fileInputRef} type="file" accept=".xlsx" onChange={handleFileChange} disabled={!canImport} className="sr-only" />
+        <input ref={fileInputRef} type="file" accept=".xlsx" onChange={handleFileChange} disabled={saving || !canImport} className="sr-only" />
       </label>
 
       {!canImport && disabledReason && <p className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{disabledReason}</p>}
+      {saving && <p role="status">Saving lineups…</p>}
       {error && <p className="mt-4 rounded-md bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
 
       {importResult && (
@@ -180,7 +181,7 @@ export function LineupImportPanel({
               <button
                 type="button"
                 onClick={appendTeams}
-                disabled={validCount === 0 || !canImport}
+                disabled={saving || validCount === 0 || !canImport}
                 className="rounded-full bg-gradient-to-r from-emerald-500 to-blue-600 px-4 py-2 text-sm font-black text-white shadow-glow disabled:cursor-not-allowed disabled:from-stone-300 disabled:to-stone-300"
               >
                 Import lineups
@@ -188,12 +189,12 @@ export function LineupImportPanel({
               <button
                 type="button"
                 onClick={replaceTeams}
-                disabled={validCount === 0 || !canImport}
+                disabled={saving || validCount === 0 || !canImport}
                 className="rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black hover:bg-white disabled:cursor-not-allowed disabled:text-slate-400 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
               >
                 Replace current slate
               </button>
-              <button type="button" onClick={clearImport} className="rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]">
+              <button type="button" onClick={clearImport} disabled={saving} className="rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]">
                 Cancel
               </button>
             </div>

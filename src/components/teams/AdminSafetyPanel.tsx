@@ -1,5 +1,5 @@
-import { Lock, RotateCcw, ShieldCheck, Unlock } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { Lock, RotateCcw, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 import type { SlateAuditLog, SlateSnapshot, StorageStatus } from '../../storage/types';
 import { Card } from '../ui/Card';
 import { Chip } from '../ui/Chip';
@@ -8,11 +8,8 @@ import { ConfirmModal } from '../ui/ConfirmModal';
 interface AdminSafetyPanelProps {
   storageStatus: StorageStatus;
   isAdminUnlocked: boolean;
-  hasAdminPasscode: boolean;
   auditLogs: SlateAuditLog[];
   snapshots: SlateSnapshot[];
-  onUnlock: (passcode: string) => boolean;
-  onLock: () => void;
   onRestoreSnapshot: (snapshotId: string) => void;
 }
 
@@ -29,27 +26,12 @@ const formatAction = (value: SlateAuditLog['action']) => value.replace(/_/g, ' '
 export function AdminSafetyPanel({
   storageStatus,
   isAdminUnlocked,
-  hasAdminPasscode,
   auditLogs,
   snapshots,
-  onUnlock,
-  onLock,
   onRestoreSnapshot,
 }: AdminSafetyPanelProps) {
-  const [passcode, setPasscode] = useState('');
-  const [error, setError] = useState<string>();
   const [snapshotToRestore, setSnapshotToRestore] = useState<SlateSnapshot>();
   const needsAdmin = storageStatus.isShared;
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    setError(undefined);
-    if (onUnlock(passcode)) {
-      setPasscode('');
-      return;
-    }
-    setError('Admin passcode did not match.');
-  };
 
   return (
     <Card className="p-5">
@@ -74,46 +56,12 @@ export function AdminSafetyPanel({
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {needsAdmin
-              ? 'Shared slate edits are locked by default to prevent accidental overwrite.'
-              : 'Local browser storage remains editable without admin unlock.'}
+              ? 'Only signed-in editors can change a shared slate.'
+              : 'Local browser storage is editable on this device.'}
           </p>
         </div>
         <Chip tone={!needsAdmin || isAdminUnlocked ? 'good' : 'warn'}>{!needsAdmin || isAdminUnlocked ? 'Writes enabled' : 'Read-only shared slate'}</Chip>
       </div>
-
-      {needsAdmin && (
-        <div className="mt-4">
-          {isAdminUnlocked ? (
-            <button
-              type="button"
-              onClick={onLock}
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
-            >
-              <Lock size={16} />
-              Lock admin mode
-            </button>
-          ) : hasAdminPasscode ? (
-            <form onSubmit={submit} className="grid gap-2 sm:grid-cols-[1fr_auto]">
-              <input
-                value={passcode}
-                onChange={(event) => setPasscode(event.target.value)}
-                type="password"
-                placeholder="Admin passcode"
-                className="rounded-2xl border border-slate-200 bg-white/80 px-3 py-2.5 font-semibold shadow-sm dark:border-white/10 dark:bg-slate-950"
-              />
-              <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-blue-600 px-4 py-2 text-sm font-black text-white shadow-glow">
-                <Unlock size={16} />
-                Unlock
-              </button>
-            </form>
-          ) : (
-            <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-              Add <code>VITE_ADMIN_PASSCODE</code> locally and in Netlify to enable shared-slate editing.
-            </p>
-          )}
-          {error && <p className="mt-2 text-sm font-semibold text-rose-600 dark:text-rose-300">{error}</p>}
-        </div>
-      )}
 
       <div className="mt-5 grid gap-4 xl:grid-cols-2">
         <div>

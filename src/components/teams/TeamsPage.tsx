@@ -109,6 +109,7 @@ export function TeamsPage({
         />
 
         <AdminSafetyPanel
+          key={selectedSlate?.id}
           storageStatus={storageStatus}
           isAdminUnlocked={isAdminUnlocked}
           auditLogs={auditLogs}
@@ -160,6 +161,7 @@ export function TeamsPage({
         {showManualTools && (
           <div className="grid gap-4">
             <TeamForm
+              key={selectedSlate?.id}
               editingTeam={editingTeam}
               canEdit={canEditSharedSlate}
               disabledReason={adminDisabledReason}

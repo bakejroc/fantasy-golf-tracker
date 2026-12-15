@@ -17,15 +17,17 @@ export const createLocalStorageRepository = (status?: StorageStatus): TeamReposi
   ensureSlateForTournament: async () => createLegacySlateOption(),
   ensureSlateForCalendarEvent: async () => createLegacySlateOption(),
   loadTeams: async () => loadTeams(),
-  saveTeams: async (teams: FantasyTeam[]) => saveTeams(teams),
+  saveTeams: async (teams: FantasyTeam[], _slateId, extras) => {
+    saveTeams(teams);
+    if (extras) {
+      saveSlateExposures(extras.exposures);
+      saveOutrightPositions(extras.outrightPositions);
+    }
+  },
   loadSlateExtras: async () => ({
     exposures: loadSlateExposures(),
     outrightPositions: loadOutrightPositions(),
   }),
-  saveSlateExtras: async (extras) => {
-    saveSlateExposures(extras.exposures);
-    saveOutrightPositions(extras.outrightPositions);
-  },
   resetTeams: async () => {
     const teams = getFallbackTeams();
     saveTeams(teams);

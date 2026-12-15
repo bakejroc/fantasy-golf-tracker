@@ -412,14 +412,18 @@ const loadTeamsFromSupabase = async (client: SupabaseClient, requestedSlateId?: 
   );
 };
 
-const saveTeamsToSupabase = async (client: SupabaseClient, teams: FantasyTeam[], requestedSlateId?: string): Promise<void> => {
+const saveTeamsToSupabase = async (client: SupabaseClient, teams: FantasyTeam[], requestedSlateId?: string, extras?: SlateExtras): Promise<void> => {
   const slateId = !requestedSlateId || requestedSlateId === ACTIVE_SLATE_ID ? await ensureActiveSlate(client) : requestedSlateId;
 
   const { teamRows, teamPlayerRows } = fantasyTeamsToSupabaseRows(teams, slateId);
-  const { error } = await client.rpc('replace_slate_teams', {
+  const { error } = await client.rpc(extras ? 'replace_slate_workbook' : 'replace_slate_teams', {
     target_slate_id: slateId,
     replacement_teams: teamRows,
     replacement_players: teamPlayerRows,
+    ...(extras && {
+      replacement_exposures: slateExposuresToSupabaseRows(extras.exposures, slateId),
+      replacement_outrights: outrightPositionsToSupabaseRows(extras.outrightPositions, slateId),
+    }),
   });
   // Missing RPC or permissions must fail without falling back to destructive requests.
   throwIfError(error, 'Could not atomically save teams');
@@ -445,27 +449,6 @@ const loadSlateExtrasFromSupabase = async (client: SupabaseClient, requestedSlat
     exposures: mapSupabaseExposureRowsToSlateExposures((exposureRows ?? []) as SupabaseExposureRow[]),
     outrightPositions: mapSupabaseOutrightRowsToPositions((outrightRows ?? []) as SupabaseOutrightRow[]),
   };
-};
-
-const saveSlateExtrasToSupabase = async (client: SupabaseClient, extras: SlateExtras, requestedSlateId?: string): Promise<void> => {
-  const slateId = !requestedSlateId || requestedSlateId === ACTIVE_SLATE_ID ? await ensureActiveSlate(client) : requestedSlateId;
-
-  const { error: exposureDeleteError } = await client.from('slate_exposures').delete().eq('slate_id', slateId);
-  throwIfError(exposureDeleteError, 'Could not clear slate exposures');
-  const { error: outrightDeleteError } = await client.from('outright_positions').delete().eq('slate_id', slateId);
-  throwIfError(outrightDeleteError, 'Could not clear outright positions');
-
-  const exposureRows = slateExposuresToSupabaseRows(extras.exposures, slateId);
-  if (exposureRows.length > 0) {
-    const { error } = await client.from('slate_exposures').insert(exposureRows);
-    throwIfError(error, 'Could not save slate exposures');
-  }
-
-  const outrightRows = outrightPositionsToSupabaseRows(extras.outrightPositions, slateId);
-  if (outrightRows.length > 0) {
-    const { error } = await client.from('outright_positions').insert(outrightRows);
-    throwIfError(error, 'Could not save outright positions');
-  }
 };
 
 const loadAuditLogsFromSupabase = async (client: SupabaseClient, requestedSlateId?: string): Promise<SlateAuditLog[]> => {
@@ -555,8 +538,7 @@ const restoreSlateSnapshotInSupabase = async (client: SupabaseClient, snapshotId
     outrightPositions: snapshot.outright_positions_json ?? [],
   };
 
-  await saveTeamsToSupabase(client, teams, slateId);
-  await saveSlateExtrasToSupabase(client, extras, slateId);
+  await saveTeamsToSupabase(client, teams, slateId, extras);
 
   return { teams, extras };
 };
@@ -567,9 +549,8 @@ export const createSupabaseRepository = (client: SupabaseClient, readOnly = fals
   ensureSlateForTournament: (tournament: Tournament, source: DataSourceName) => ensureTournamentSlate(client, tournament, source),
   ensureSlateForCalendarEvent: (event: TournamentCalendarEvent, source: DataSourceName) => ensureCalendarEventSlate(client, event, source),
   loadTeams: (slateId?: string) => loadTeamsFromSupabase(client, slateId, readOnly),
-  saveTeams: (teams: FantasyTeam[], slateId?: string) => saveTeamsToSupabase(client, teams, slateId),
+  saveTeams: (teams, slateId, extras) => saveTeamsToSupabase(client, teams, slateId, extras),
   loadSlateExtras: (slateId?: string) => readOnly ? Promise.resolve({ exposures: [], outrightPositions: [] }) : loadSlateExtrasFromSupabase(client, slateId),
-  saveSlateExtras: (extras: SlateExtras, slateId?: string) => saveSlateExtrasToSupabase(client, extras, slateId),
   resetTeams: async (slateId?: string) => {
     const teams = getFallbackTeams();
     await saveTeamsToSupabase(client, teams, slateId);

@@ -1,6 +1,5 @@
--- Fantasy Golf Tracker Phase 4 schema
--- Run this in the Supabase SQL editor.
--- Phase 4 intentionally has no auth, so this schema is for a trusted small-group MVP.
+-- Fresh private staging database. Install the atomic functions and private policies next.
+begin;
 
 create table if not exists public.competitions (
   id text primary key,
@@ -123,32 +122,14 @@ alter table public.slates
 create index if not exists slates_source_event_idx
   on public.slates (source, source_event_id);
 
--- Optional admin cleanup:
--- Phase 6 hides the original generic current slate from the app UI.
--- Do not run this unless you intentionally want to remove that legacy slate and its teams.
---
--- delete from public.slates
--- where id = 'fantasy-golf-tracker-current-slate';
+-- New tables deny access until the private role policies are installed.
+alter table public.competitions enable row level security;
+alter table public.slates enable row level security;
+alter table public.teams enable row level security;
+alter table public.team_players enable row level security;
+alter table public.slate_exposures enable row level security;
+alter table public.outright_positions enable row level security;
+alter table public.upload_audit_logs enable row level security;
+alter table public.slate_snapshots enable row level security;
 
--- Phase 4 setup note:
--- If Row Level Security is disabled, the anon key can read/write these tables.
--- If you enable RLS before auth exists, use temporary permissive policies like below.
--- They are convenient for the syndicate MVP, but not appropriate for a public app.
-
--- alter table public.competitions enable row level security;
--- alter table public.slates enable row level security;
--- alter table public.teams enable row level security;
--- alter table public.team_players enable row level security;
--- alter table public.slate_exposures enable row level security;
--- alter table public.outright_positions enable row level security;
--- alter table public.upload_audit_logs enable row level security;
--- alter table public.slate_snapshots enable row level security;
-
--- create policy "temporary anon access competitions" on public.competitions for all using (true) with check (true);
--- create policy "temporary anon access slates" on public.slates for all using (true) with check (true);
--- create policy "temporary anon access teams" on public.teams for all using (true) with check (true);
--- create policy "temporary anon access team players" on public.team_players for all using (true) with check (true);
--- create policy "temporary anon access slate exposures" on public.slate_exposures for all using (true) with check (true);
--- create policy "temporary anon access outright positions" on public.outright_positions for all using (true) with check (true);
--- create policy "temporary anon access upload audit logs" on public.upload_audit_logs for all using (true) with check (true);
--- create policy "temporary anon access slate snapshots" on public.slate_snapshots for all using (true) with check (true);
+commit;

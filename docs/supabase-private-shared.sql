@@ -8,8 +8,8 @@ declare
   existing text;
   viewer_tables constant text[] := array['competitions','slates','teams','team_players'];
   all_tables constant text[] := viewer_tables || array['slate_exposures','outright_positions','upload_audit_logs','slate_snapshots'];
-  editor constant text := $role$((select auth.uid()) is not null and (select auth.jwt() -> 'app_metadata' ->> 'fantasy_golf_role') = 'editor')$role$;
-  reader constant text := $role$((select auth.uid()) is not null and (select auth.jwt() -> 'app_metadata' ->> 'fantasy_golf_role') in ('viewer','editor'))$role$;
+  editor constant text := $role$((select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false' and (select auth.jwt() -> 'app_metadata' ->> 'fantasy_golf_role') = 'editor')$role$;
+  reader constant text := $role$((select auth.uid()) is not null and coalesce((select auth.jwt() ->> 'is_anonymous'), 'false') = 'false' and (select auth.jwt() -> 'app_metadata' ->> 'fantasy_golf_role') in ('viewer','editor'))$role$;
 begin
   foreach rel in array all_tables loop
     select pol.policyname into existing from pg_catalog.pg_policies pol
@@ -33,4 +33,6 @@ end
 $$;
 revoke all on function public.replace_slate_teams(text,jsonb,jsonb) from public, anon;
 grant execute on function public.replace_slate_teams(text,jsonb,jsonb) to authenticated;
+revoke all on function public.replace_slate_workbook(text,jsonb,jsonb,jsonb,jsonb) from public, anon;
+grant execute on function public.replace_slate_workbook(text,jsonb,jsonb,jsonb,jsonb) to authenticated;
 commit;

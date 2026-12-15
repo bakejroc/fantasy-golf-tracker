@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DataStatusPanel } from '../components/DataStatusPanel';
 import { DashboardPage } from '../components/dashboard/DashboardPage';
 import { ExposurePage } from '../components/exposure/ExposurePage';
@@ -86,10 +86,30 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
   const [error, setError] = useState<string>();
   const [calendarError, setCalendarError] = useState<string>();
   const [lastSuccessfulLoadAt, setLastSuccessfulLoadAt] = useState<string>();
-  const hasLoadedTeams = useRef(false);
+  const [slatesReady, setSlatesReady] = useState(false);
   const isLoadingSlateTeams = useRef(false);
   const hasUserSelectedSlate = useRef(false);
-  const lastTeamWriteAt = useRef(0);
+  const writeVersion = useRef(0);
+  const saving = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [backgroundWarning, setBackgroundWarning] = useState<string>();
+  const activeSlate = useRef(selectedSlateId);
+  const safetyRequest = useRef(0);
+  useLayoutEffect(() => {
+    activeSlate.current = selectedSlateId;
+    safetyRequest.current++;
+    setEditingTeam(undefined);
+    setExpandedTeamId(undefined);
+    setTeams([]);
+    setSlateExposures([]);
+    setOutrightPositions([]);
+    setAuditLogs([]);
+    setSnapshots([]);
+    return () => {
+      activeSlate.current = '';
+      safetyRequest.current++;
+    };
+  }, [selectedSlateId]);
   const tournamentRequestId = useRef(0);
 
   const source = sources[selectedSource];
@@ -109,11 +129,12 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     storageStatus.isShared, selectedCalendarEventId, selectedSlate, isTeamsLoading || isLoadingSlateTeams.current,
   );
   const isSelectedEventPending = storageStatus.isShared && Boolean(selectedCalendarEventId) && !canImportToSelectedSlate;
-  const canEditSharedSlate = !storageStatus.isShared || (
-    sharedRole === 'editor' && !isSelectedEventPending && !sharedLoadFailed
-    && !isTeamsLoading && !isLoadingSlateTeams.current
+  const canEditSharedSlate = slatesReady && !isSaving && !isTeamsLoading && !isLoadingSlateTeams.current && (
+    !storageStatus.isShared || (
+      sharedRole === 'editor' && !isSelectedEventPending && !sharedLoadFailed
+    )
   );
-  const adminDisabledReason = sharedLoadFailed
+  const adminDisabledReason = isSaving ? 'Saving changes. Please wait.' : sharedLoadFailed
     ? 'Shared storage is unavailable. Reload before editing.'
     : isSelectedEventPending ? 'Wait for the selected tournament slate to load before changing lineups.'
     : storageStatus.isShared && sharedRole !== 'editor' ? 'Your account has read-only access.' : undefined;
@@ -205,50 +226,17 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     setStorageStatus(repository.status);
     setIsTeamsLoading(true);
 
-    const loadInitialTeams = async () => {
-      try {
-        const options = await repository.listSlates();
-        const initialSlateId = getPreferredSlateId(options);
-        const loadedTeams = await repository.loadTeams(initialSlateId);
-        const extras = await repository.loadSlateExtras(initialSlateId);
-        if (!isActive) return;
-        setSlateOptions(options);
-        setSelectedSlateId(initialSlateId);
-        setTeams(loadedTeams);
-        setSlateExposures(extras.exposures);
-        setOutrightPositions(extras.outrightPositions);
-        setStorageStatus(repository.status);
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to load.';
-        if (repository.status.isShared) {
-          if (isActive) {
-            setSharedLoadFailed(true);
-            setStorageStatus({ ...repository.status, error: 'Shared storage unavailable. Nothing was saved locally.' });
-          }
-          return;
-        }
-        const fallbackRepository = createLocalStorageRepository(
-          createLocalStorageStatus('Supabase failed to load, so this browser is using LocalStorage fallback.', message),
-        );
-        const options = await fallbackRepository.listSlates();
-        const localTeams = await fallbackRepository.loadTeams();
-        const localExtras = await fallbackRepository.loadSlateExtras();
-        if (!isActive) return;
-        setTeamRepository(fallbackRepository);
-        setStorageStatus(fallbackRepository.status);
-        setSlateOptions(options);
-        setSelectedSlateId(ACTIVE_SLATE_ID);
-        setTeams(localTeams);
-        setSlateExposures(localExtras.exposures);
-        setOutrightPositions(localExtras.outrightPositions);
-      } finally {
-        if (!isActive) return;
-        hasLoadedTeams.current = true;
-        setIsTeamsLoading(false);
-      }
-    };
-
-    void loadInitialTeams();
+    repository.listSlates().then((options) => {
+      if (!isActive) return;
+      setSlateOptions(options);
+      setSelectedSlateId(getPreferredSlateId(options));
+      setSlatesReady(true);
+    }).catch(() => {
+      if (!isActive) return;
+      setSharedLoadFailed(true);
+      setStorageStatus({ ...repository.status, error: 'Could not load slates. Reload before editing.' });
+      setIsTeamsLoading(false);
+    });
 
     return () => {
       isActive = false;
@@ -256,23 +244,25 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
   }, [initialRepository]);
 
   useEffect(() => {
-    if (!hasLoadedTeams.current) return;
+    if (!slatesReady) return;
 
     let isActive = true;
     isLoadingSlateTeams.current = true;
-    const loadStartedAt = Date.now();
+    const version = writeVersion.current;
     setIsTeamsLoading(true);
 
     Promise.all([teamRepository.loadTeams(selectedSlateId), teamRepository.loadSlateExtras(selectedSlateId)])
       .then(([loadedTeams, extras]) => {
         if (!isActive) return;
-        if (lastTeamWriteAt.current > loadStartedAt) return;
+        if (version !== writeVersion.current) return;
         setSharedLoadFailed(false);
+        setStorageStatus(teamRepository.status);
         setTeams(loadedTeams);
         setSlateExposures(extras.exposures);
         setOutrightPositions(extras.outrightPositions);
       })
       .catch(async (caughtError) => {
+        if (!isActive || version !== writeVersion.current) return;
         const message = caughtError instanceof Error ? caughtError.message : 'Selected slate failed to load.';
         if (teamRepository.status.isShared) {
           if (isActive) {
@@ -307,9 +297,11 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     return () => {
       isActive = false;
     };
-  }, [selectedSlateId, teamRepository]);
+  }, [slatesReady, selectedSlateId, teamRepository]);
 
   const refreshSafetyRecords = async () => {
+    if (activeSlate.current !== selectedSlateId) return;
+    const request = ++safetyRequest.current;
     if (!storageStatus.isShared) {
       setAuditLogs([]);
       setSnapshots([]);
@@ -321,21 +313,23 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
         teamRepository.loadAuditLogs(selectedSlateId),
         teamRepository.loadSlateSnapshots(selectedSlateId),
       ]);
+      if (request !== safetyRequest.current) return;
       setAuditLogs(nextAuditLogs);
       setSnapshots(nextSnapshots);
     } catch (caughtError) {
+      if (request !== safetyRequest.current) return;
       const message = caughtError instanceof Error ? caughtError.message : 'Could not load audit/snapshot data.';
       setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
     }
   };
 
   useEffect(() => {
-    if (!hasLoadedTeams.current) return;
+    if (!slatesReady) return;
     void refreshSafetyRecords();
-  }, [selectedSlateId, storageStatus.isShared, teamRepository]);
+  }, [slatesReady, selectedSlateId, storageStatus.isShared, teamRepository]);
 
   useEffect(() => {
-    if (!tournament || selectedCalendarEventId || selectedSource !== 'espn' || !storageStatus.isShared || sharedRole !== 'editor') return;
+    if (!slatesReady || !tournament || selectedCalendarEventId || selectedSource !== 'espn' || !storageStatus.isShared || sharedRole !== 'editor') return;
 
     let isActive = true;
     teamRepository
@@ -360,10 +354,10 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     return () => {
       isActive = false;
     };
-  }, [selectedCalendarEventId, selectedSource, storageStatus.isShared, teamRepository, tournament, sharedRole]);
+  }, [slatesReady, selectedCalendarEventId, selectedSource, storageStatus.isShared, teamRepository, tournament, sharedRole]);
 
   useEffect(() => {
-    if (!selectedCalendarEvent || selectedSource !== 'espn' || !storageStatus.isShared || sharedRole !== 'editor') return;
+    if (!slatesReady || !selectedCalendarEvent || selectedSource !== 'espn' || !storageStatus.isShared || sharedRole !== 'editor') return;
 
     let isActive = true;
     teamRepository
@@ -387,7 +381,7 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     return () => {
       isActive = false;
     };
-  }, [selectedCalendarEvent, selectedSource, storageStatus.isShared, teamRepository, sharedRole]);
+  }, [slatesReady, selectedCalendarEvent, selectedSource, storageStatus.isShared, teamRepository, sharedRole]);
 
   const summaries = useMemo<TeamSummary[]>(() => {
     if (!tournament) return [];
@@ -421,42 +415,74 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     }));
   };
 
-  const recordAudit = (input: SlateAuditInput) => {
-    if (!storageStatus.isShared) return;
-    teamRepository
-      .recordAuditLog(input, selectedSlateId)
-      .then(refreshSafetyRecords)
-      .catch((caughtError) => {
-        const message = caughtError instanceof Error ? caughtError.message : 'Audit log could not be recorded.';
-        setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
-      });
-  };
-
-  const persistTeams = async (nextTeams: FantasyTeam[]) => {
-    try {
-      await teamRepository.saveTeams(nextTeams, selectedSlateId);
-      setStorageStatus(teamRepository.status);
-      return true;
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : 'Shared storage failed to save.';
-      if (teamRepository.status.isShared) {
-        setSharedLoadFailed(true);
-        setStorageStatus({ ...teamRepository.status, error: 'Shared save failed. Reload the slate before retrying.' });
-        return false;
-      }
-      const fallbackRepository = createLocalStorageRepository(
-        createLocalStorageStatus('Supabase failed to save, so changes are stored in this browser only.', message),
-      );
-      await fallbackRepository.saveTeams(nextTeams);
-      setTeamRepository(fallbackRepository);
-      setStorageStatus(fallbackRepository.status);
-      return true;
-    }
-  };
-
   const applyUserTeamChange = (nextTeams: FantasyTeam[]) => {
-    lastTeamWriteAt.current = Date.now();
+    writeVersion.current++;
     setTeams(nextTeams);
+  };
+
+  // Bind persistence and audit to the original slate, even if the user navigates away.
+  const saveChange = async (
+    input: Pick<SlateAuditInput, 'action' | 'source' | 'message'>,
+    nextTeams: FantasyTeam[],
+    extras?: SlateExtras,
+    snapshotId?: string,
+  ): Promise<boolean> => {
+    const isCurrent = () => activeSlate.current === selectedSlateId;
+    const origin = selectedSlate?.label ?? selectedSlateId;
+    if (saving.current || !isCurrent() || !canEditSharedSlate) return false;
+    saving.current = true;
+    setIsSaving(true);
+    try {
+      if (input.action === 'workbook_replace' && storageStatus.isShared) {
+        await teamRepository.createSlateSnapshot(`Before workbook replace for ${targetSlateLabel}`, selectedSlateId);
+      }
+      if (snapshotId !== undefined) {
+        const restored = await teamRepository.restoreSlateSnapshot(snapshotId, selectedSlateId);
+        nextTeams = restored.teams;
+        extras = restored.extras;
+      } else {
+        await teamRepository.saveTeams(nextTeams, selectedSlateId, extras);
+      }
+      if (isCurrent()) {
+        applyUserTeamChange(nextTeams);
+        setStorageStatus(teamRepository.status);
+        if (extras) {
+          setSlateExposures(extras.exposures);
+          setOutrightPositions(extras.outrightPositions);
+        }
+        if (input.action === 'workbook_replace' || input.action === 'snapshot_restore') {
+          setEditingTeam(undefined);
+          setExpandedTeamId(nextTeams[0]?.id);
+        }
+      }
+      if (storageStatus.isShared) {
+        try {
+          await teamRepository.recordAuditLog({
+            ...input, teams: nextTeams, extras: extras ?? getSlateExtras(slateExposures, outrightPositions),
+          }, selectedSlateId);
+        } catch {
+          if (isCurrent()) {
+            setStorageStatus({ ...teamRepository.status, error: 'Changes saved, but the audit log could not be updated.' });
+          } else {
+            setBackgroundWarning(`Changes to ${origin} were saved, but the audit log could not be updated.`);
+          }
+        }
+        void refreshSafetyRecords();
+      }
+      return true;
+    } catch {
+      if (isCurrent()) {
+        if (storageStatus.isShared) setSharedLoadFailed(true);
+        setStorageStatus({ ...teamRepository.status, error: 'Save could not be confirmed. Reload the slate before retrying.' });
+        void refreshSafetyRecords();
+      } else {
+        setBackgroundWarning(`Save could not be confirmed for ${origin}. Reopen that slate to verify its lineups.`);
+      }
+      return false;
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
+    }
   };
 
   const handleCreateTeam = (name: string, manager: string) => {
@@ -466,15 +492,11 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     }
     const nextTeam = createTeam(name, manager);
     const nextTeams = [...teams, nextTeam];
-    applyUserTeamChange(nextTeams);
-    void persistTeams(nextTeams);
-    recordAudit({
+    void saveChange({
       action: 'manual_team_create',
       source: 'manual',
       message: `Created ${nextTeam.name}.`,
-      teams: nextTeams,
-      extras: getSlateExtras(slateExposures, outrightPositions),
-    });
+    }, nextTeams);
   };
 
   const handleUpdateTeam = (teamId: string, name: string, manager: string) => {
@@ -492,15 +514,13 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
             }
           : team,
       );
-    applyUserTeamChange(nextTeams);
-    setEditingTeam(undefined);
-    void persistTeams(nextTeams);
-    recordAudit({
+    void saveChange({
       action: 'manual_team_update',
       source: 'manual',
       message: `Updated ${name.trim()}.`,
-      teams: nextTeams,
-      extras: getSlateExtras(slateExposures, outrightPositions),
+    }, nextTeams).then((saved) => {
+      if (!saved || activeSlate.current !== selectedSlateId) return;
+      setEditingTeam(undefined);
     });
   };
 
@@ -511,15 +531,13 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     }
     const deletedTeam = teams.find((team) => team.id === teamId);
     const nextTeams = teams.filter((team) => team.id !== teamId);
-    applyUserTeamChange(nextTeams);
-    if (editingTeam?.id === teamId) setEditingTeam(undefined);
-    void persistTeams(nextTeams);
-    recordAudit({
+    void saveChange({
       action: 'manual_team_delete',
       source: 'manual',
       message: `Deleted ${deletedTeam?.name ?? 'a team'}.`,
-      teams: nextTeams,
-      extras: getSlateExtras(slateExposures, outrightPositions),
+    }, nextTeams).then((saved) => {
+      if (!saved || activeSlate.current !== selectedSlateId) return;
+      if (editingTeam?.id === teamId) setEditingTeam(undefined);
     });
   };
 
@@ -533,15 +551,11 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
           ? { ...team, golferIds: [...team.golferIds, playerId], updatedAt: new Date().toISOString() }
           : team,
       );
-    applyUserTeamChange(nextTeams);
-    void persistTeams(nextTeams);
-    recordAudit({
+    void saveChange({
       action: 'golfer_add',
       source: 'manual',
       message: 'Added a golfer to a manual team.',
-      teams: nextTeams,
-      extras: getSlateExtras(slateExposures, outrightPositions),
-    });
+    }, nextTeams);
   };
 
   const handleRemoveGolfer = (teamId: string, playerId: string) => {
@@ -552,82 +566,26 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     const nextTeams = teams.map((team) =>
         team.id === teamId ? { ...team, golferIds: team.golferIds.filter((id) => id !== playerId), updatedAt: new Date().toISOString() } : team,
       );
-    applyUserTeamChange(nextTeams);
-    void persistTeams(nextTeams);
-    recordAudit({
+    void saveChange({
       action: 'golfer_remove',
       source: 'manual',
       message: 'Removed a golfer from a manual team.',
-      teams: nextTeams,
-      extras: getSlateExtras(slateExposures, outrightPositions),
-    });
+    }, nextTeams);
   };
 
-  const saveImportedExtras = async (exposures: SlateExposure[], positions: OutrightPosition[]): Promise<SlateExtras | undefined> => {
-    // A lineup-only workbook is not permission to clear existing exposure data.
-    if (!exposures.length && !positions.length) return getSlateExtras(slateExposures, outrightPositions);
-    const extras = { exposures, outrightPositions: positions };
-    try {
-      await teamRepository.saveSlateExtras(extras, selectedSlateId);
-      setSlateExposures(exposures);
-      setOutrightPositions(positions);
-      return extras;
-    } catch {
-      if (storageStatus.isShared) setSharedLoadFailed(true);
-      setStorageStatus((status) => ({ ...status, error: 'Lineups saved, but Sheet 2 did not fully save. Reload and verify the slate before retrying.' }));
-      return undefined;
-    }
-  };
-
-  const handleAppendImportedTeams = async (importedTeams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => {
+  const importTeams = (importedTeams: FantasyTeam[], extras: SlateExtras, replace: boolean) => {
     if (!canEditSharedSlate || !canImportToSelectedSlate) {
       denySharedWrite();
-      return false;
+      return Promise.resolve(false);
     }
-    const nextTeams = [...teams, ...importedTeams];
-    if (!await persistTeams(nextTeams)) return false;
-    applyUserTeamChange(nextTeams);
-    const savedExtras = await saveImportedExtras(extras.exposures, extras.outrightPositions);
-    if (!savedExtras) return false;
-    recordAudit({
-      action: 'workbook_append',
+    const hasSheet2 = extras.exposures.length > 0 || extras.outrightPositions.length > 0;
+    return saveChange({
+      action: replace ? 'workbook_replace' : 'workbook_append',
       source: 'workbook',
-      message: `Imported ${importedTeams.length} workbook lineup${importedTeams.length === 1 ? '' : 's'} into ${targetSlateLabel}.`,
-      teams: nextTeams,
-      extras: savedExtras,
-    });
-    return true;
-  };
-
-  const handleReplaceImportedTeams = async (importedTeams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => {
-    if (!canEditSharedSlate || !canImportToSelectedSlate) {
-      denySharedWrite();
-      return false;
-    }
-    if (storageStatus.isShared) {
-      try {
-        await teamRepository.createSlateSnapshot(`Before workbook replace for ${targetSlateLabel}`, selectedSlateId);
-        await refreshSafetyRecords();
-      } catch (caughtError) {
-        const message = caughtError instanceof Error ? caughtError.message : 'Snapshot failed, so replace was stopped.';
-        setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
-        return false;
-      }
-    }
-    if (!await persistTeams(importedTeams)) return false;
-    applyUserTeamChange(importedTeams);
-    const savedExtras = await saveImportedExtras(extras.exposures, extras.outrightPositions);
-    if (!savedExtras) return false;
-    setEditingTeam(undefined);
-    setExpandedTeamId(importedTeams[0]?.id);
-    recordAudit({
-      action: 'workbook_replace',
-      source: 'workbook',
-      message: `Replaced ${targetSlateLabel} with ${importedTeams.length} workbook lineup${importedTeams.length === 1 ? '' : 's'}.`,
-      teams: importedTeams,
-      extras: savedExtras,
-    });
-    return true;
+      message: replace
+        ? `Replaced ${targetSlateLabel} with ${importedTeams.length} lineups.`
+        : `Appended ${importedTeams.length} lineups to ${targetSlateLabel}.`,
+    }, replace ? importedTeams : [...teams, ...importedTeams], hasSheet2 ? extras : undefined);
   };
 
   const handleDashboardTeamSelect = (teamId: string) => {
@@ -695,23 +653,11 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
       return;
     }
 
-    try {
-      const restored = await teamRepository.restoreSlateSnapshot(snapshotId, selectedSlateId);
-      applyUserTeamChange(restored.teams);
-      setSlateExposures(restored.extras.exposures);
-      setOutrightPositions(restored.extras.outrightPositions);
-      recordAudit({
-        action: 'snapshot_restore',
-        source: 'snapshot',
-        message: `Restored a snapshot for ${targetSlateLabel}.`,
-        teams: restored.teams,
-        extras: restored.extras,
-      });
-      await refreshSafetyRecords();
-    } catch (caughtError) {
-      const message = caughtError instanceof Error ? caughtError.message : 'Snapshot restore failed.';
-      setStorageStatus((currentStatus) => ({ ...currentStatus, error: message }));
-    }
+    await saveChange({
+      action: 'snapshot_restore',
+      source: 'snapshot',
+      message: `Restored a snapshot for ${targetSlateLabel}.`,
+    }, teams, undefined, snapshotId);
   };
 
   const targetSlateLabel = getTournamentCalendarLabel(selectedCalendarEvent);
@@ -744,6 +690,12 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
       theme={theme}
       onToggleTheme={() => setTheme((currentTheme) => (currentTheme === 'dark' ? 'light' : 'dark'))}
     >
+      {backgroundWarning && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-amber-100 p-3 text-sm text-amber-950">
+          {backgroundWarning}
+          <button type="button" className="font-bold underline" onClick={() => setBackgroundWarning(undefined)}>Dismiss</button>
+        </div>
+      )}
       {activeTab === 'dashboard' && (
         <DashboardPage
           tournament={tournament}
@@ -797,8 +749,8 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
           onDeleteTeam={handleDeleteTeam}
           onAddGolfer={handleAddGolfer}
           onRemoveGolfer={handleRemoveGolfer}
-          onAppendImportedTeams={handleAppendImportedTeams}
-          onReplaceImportedTeams={handleReplaceImportedTeams}
+          onAppendImportedTeams={(lineups, extras) => importTeams(lineups, extras, false)}
+          onReplaceImportedTeams={(lineups, extras) => importTeams(lineups, extras, true)}
         />
       )}
 

@@ -1,12 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { createSupabaseBrowserClient, hasSupabaseConfig } from '../storage/supabaseClient';
 import { Course } from '../components/ui/Course';
 import App from './App';
 import { getSharedRole } from './sharedAccess';
 
+// Supabase consumes successful PKCE codes before INITIAL_SESSION. Remove any
+// failed callback details without displaying provider or database errors.
+function clearFailedCallback() {
+  const url = new URL(window.location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const fields = ['code', 'error', 'error_code', 'error_description'];
+  if (!fields.some((key) => url.searchParams.has(key) || fragment.has(key))) return false;
+  fields.forEach((key) => url.searchParams.delete(key));
+  if (fields.some((key) => fragment.has(key))) url.hash = '';
+  window.history.replaceState(window.history.state, '', url);
+  return true;
+}
+
 export default function PrivateTracker() {
   const [user, setUser] = useState<User | null>(null);
+  const [verified, setVerified] = useState<{ user: User; allowed: boolean } | null>(null);
   const [checking, setChecking] = useState(hasSupabaseConfig);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -16,10 +30,15 @@ export default function PrivateTracker() {
     let active = true;
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
+    } = client.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      setUser(session?.user ?? null);
+      if (event === 'INITIAL_SESSION' && clearFailedCallback() && !session) {
+        setError('Google sign-in did not finish. Try again with your invited account.');
+      }
+      const next = session?.user ?? null;
+      setUser(next);
       setChecking(false);
+      if (!getSharedRole(next)) setVerified(null);
     });
     return () => {
       active = false;
@@ -27,25 +46,49 @@ export default function PrivateTracker() {
     };
   }, [client]);
 
-  const signIn = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  // Keep the database call outside the auth listener to avoid waiting on its lock.
+  useEffect(() => {
+    const expected = getSharedRole(user);
+    if (!client || !user || !expected) return;
+    let active = true;
+    const verify = async () => {
+      try {
+        const { data, error } = await client.rpc('tracker_access');
+        if (error) throw error;
+        if (active) {
+          setVerified({ user, allowed: data === expected });
+          setError('');
+        }
+      } catch {
+        if (active) {
+          setVerified({ user, allowed: false });
+          setError('Could not verify access. Reload to try again.');
+        }
+      }
+    };
+    void verify();
+    return () => {
+      active = false;
+    };
+  }, [client, user]);
+
+  const signIn = async () => {
     if (!client || pending) return;
-    const form = new FormData(e.currentTarget);
     setPending(true);
     setError('');
     try {
-      const result = await client.auth.signInWithPassword({
-        email: String(form.get('email') ?? '').trim(),
-        password: String(form.get('password') ?? ''),
+      const result = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + '/', queryParams: { prompt: 'select_account' } },
       });
-      if (result.error) setError('Sign-in failed. Check your details or contact the tracker owner.');
+      if (result.error) throw result.error;
     } catch {
-      setError('Sign-in is unavailable. Try again shortly.');
-    } finally {
+      setError('Google sign-in is unavailable. Try again shortly.');
       setPending(false);
     }
   };
   const signOut = async () => {
+    setPending(false);
     setError('');
     try {
       const result = await client?.auth.signOut({ scope: 'local' });
@@ -56,14 +99,14 @@ export default function PrivateTracker() {
   };
 
   if (!hasSupabaseConfig) return <App />;
-  if (checking)
+  const role = getSharedRole(user);
+  if (checking || (role && (verified?.user.id !== user?.id || getSharedRole(verified?.user) !== role)))
     return (
       <p role="status" className="p-6">
         Checking private tracker access…
       </p>
     );
-  const role = getSharedRole(user);
-  if (user && role)
+  if (user && role && verified?.allowed)
     return (
       <>
         <div className="flex items-center justify-between bg-slate-950 px-4 py-2 text-sm text-white">
@@ -92,42 +135,23 @@ export default function PrivateTracker() {
         <div className="space-y-4 p-6 sm:p-8">
           {user ? (
             <>
-              <p>Signed in, but this account has not been granted tracker access.</p>
+              {!error && <p>Signed in, but this account has not been granted tracker access.</p>}
               <button type="button" className="underline" onClick={() => void signOut()}>
                 Sign out
               </button>
             </>
           ) : (
-            <form className="grid gap-3" onSubmit={(e) => void signIn(e)}>
-              <p>Sign in with your invited account.</p>
-              <label>
-                Email{' '}
-                <input
-                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-transparent p-3"
-                  name="email"
-                  type="email"
-                  autoComplete="username"
-                  required
-                />
-              </label>
-              <label>
-                Password{' '}
-                <input
-                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-transparent p-3"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                />
-              </label>
+            <div className="grid gap-4">
+              <p>Use the Google account invited by the tracker owner.</p>
               <button
-                type="submit"
+                type="button"
+                onClick={() => void signIn()}
                 disabled={pending}
-                className="rounded-xl bg-[#105347] p-3 font-semibold text-white disabled:opacity-60"
+                className="rounded-full border border-slate-500 bg-white px-5 py-3 font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
               >
-                {pending ? 'Signing in…' : 'Sign in'}
+                {pending ? 'Opening Google…' : 'Sign in with Google'}
               </button>
-            </form>
+            </div>
           )}
           {error && <p role="alert">{error}</p>}
         </div>

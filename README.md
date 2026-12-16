@@ -112,11 +112,13 @@ Use a fresh, isolated Supabase project for staging. Keep the legacy project paus
    - `docs/supabase-schema.sql` creates the tables and enables row level security.
    - `docs/supabase-atomic-team-replacement.sql` installs the roster and workbook functions. Reapply this file in staging if only the original roster function is installed.
    - `docs/supabase-private-shared.sql` installs the editor and viewer policies. Review unexpected existing policies separately.
-2. Use trusted account administration to set `app_metadata.fantasy_golf_role` to `editor` or `viewer`. Have users sign in again after changes. All members share one group. Viewers can read slates and lineups. Only editors can write or read the private exposure, outright, snapshot and audit tables.
-3. Set both browser variables above in `.env.local` for the staging project and restart the local app. Verify with synthetic data and separate editor and viewer sessions.
+   - On a disposable database, run the base SQL tests below before adding the Google policy.
+   - Run `docs/supabase-google-invitations.sql` once on a project with no Auth users. It restricts sign-ups across the project. Run `scripts/test-google-invitations.sql` to check permissions with rolled-back fixtures.
+2. Follow [Google sign-in for private staging](docs/google-sign-in.md) to configure OAuth and grant access. Viewers can read slates and lineups. Only editors can write or read the private exposure, outright, snapshot and audit tables.
+3. Set both browser variables above in `.env.staging.local` for the staging project and run `npm run dev -- --mode staging --port 3000 --strictPort`. Verify with synthetic data and separate editor and viewer sessions.
 4. Save a lineup-only workbook, verify readback from the viewer, then repeat with a synthetic Sheet 2. Verify a neighbouring slate stays unchanged. Test a snapshot restore and verify the viewer cannot read private records.
 
-For a disposable database with Supabase auth functions and roles, run `scripts/test-atomic-team-replacement.sql` and `scripts/test-private-shared-launch.sql` as the database owner after setup. Both scripts roll back their fixtures. Run `npm test` and `npm run build` for client checks.
+For a disposable database with Supabase auth functions and roles, run `scripts/test-atomic-team-replacement.sql` and `scripts/test-private-shared-launch.sql` as the database owner before installing the Google policy. Both scripts roll back their fixtures. Run `npm test` and `npm run build` for client checks.
 
 ### Save behaviour
 

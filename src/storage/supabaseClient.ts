@@ -9,5 +9,7 @@ let browserClient: SupabaseClient | undefined;
 
 export const createSupabaseBrowserClient = (): SupabaseClient | undefined => {
   if (!hasSupabaseConfig) return undefined;
-  return browserClient ??= createClient(supabaseUrl, supabaseAnonKey);
+  return (browserClient ??= createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  }));
 };

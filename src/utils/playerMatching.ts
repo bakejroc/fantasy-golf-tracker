@@ -41,21 +41,38 @@ export const displayRosterName = (rosterId: string): string =>
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
 
+// Each refresh supplies a new field. Reuse its lookup maps across all lineups.
+const fieldIndexes = new WeakMap<Player[], {
+  byId: Map<string, Player>; byName: Map<string, Player>; bySourceId: Map<string, Player>;
+}>();
+
 const buildIndexes = (players: Player[]) => {
+  const cached = fieldIndexes.get(players);
+  if (cached) return cached;
   const byId = new Map(players.map((player) => [player.id, player]));
   const byName = new Map<string, Player>();
   const bySourceId = new Map<string, Player>();
+  const ambiguous = new Set<string>();
+  const addName = (name: string, player: Player) => {
+    if (ambiguous.has(name)) return;
+    if (byName.has(name) && byName.get(name) !== player) {
+      ambiguous.add(name);
+      byName.delete(name);
+    } else byName.set(name, player);
+  };
 
   players.forEach((player) => {
-    byName.set(normalizePlayerName(player.name), player);
-    byName.set(slugifyName(player.name), player);
-    player.aliases?.forEach((alias) => byName.set(normalizePlayerName(alias), player));
+    addName(normalizePlayerName(player.name), player);
+    addName(slugifyName(player.name), player);
+    player.aliases?.forEach((alias) => addName(normalizePlayerName(alias), player));
     Object.values(player.sourceIds ?? {}).forEach((sourceId) => {
       if (sourceId) bySourceId.set(sourceId, player);
     });
   });
 
-  return { byId, byName, bySourceId };
+  const indexes = { byId, byName, bySourceId };
+  fieldIndexes.set(players, indexes);
+  return indexes;
 };
 
 export const matchRosterIdToPlayer = (
@@ -89,7 +106,7 @@ export const matchTeamRoster = (team: FantasyTeam, players: Player[], sourceName
   team.golferIds.map((rosterId) => matchRosterIdToPlayer(rosterId, players, sourceName));
 
 export const getMatchedGolferIds = (matches: RosterMatch[]): string[] =>
-  matches.map((match) => match.player?.id).filter((id): id is string => Boolean(id));
+  [...new Set(matches.map((match) => match.player?.id).filter((id): id is string => Boolean(id)))];
 
 export const getUnmatchedRosterIds = (matches: RosterMatch[]): string[] =>
   matches.filter((match) => !match.player).map((match) => match.rosterId);

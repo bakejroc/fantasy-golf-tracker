@@ -20,7 +20,13 @@ export interface EspnCalendarEvent {
   endDate?: string;
 }
 
+interface EspnStatus {
+  type?: { state?: string; completed?: boolean };
+  period?: number;
+}
+
 export interface EspnEvent {
+  status?: EspnStatus;
   id?: string;
   name?: string;
   shortName?: string;
@@ -30,6 +36,7 @@ export interface EspnEvent {
 }
 
 export interface EspnCompetition {
+  status?: EspnStatus;
   id?: string;
   date?: string;
   endDate?: string;

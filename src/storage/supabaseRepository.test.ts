@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FantasyTeam } from '../data/types';
 import { matchTeamRoster } from '../utils/playerMatching';
 import {
+  createSupabaseRepository,
   createSupabaseTeamId,
   fantasyTeamsToSupabaseRows,
   getAppTeamIdFromSupabaseId,
@@ -276,6 +277,38 @@ describe('Supabase team repository mapping', () => {
       exposureCount: 3,
       outrightCount: 1,
       createdAt: '2026-05-29T10:00:00.000Z',
+    });
+  });
+});
+
+describe('atomic Supabase writes', () => {
+  const repository = (rpc: ReturnType<typeof vi.fn>) =>
+    createSupabaseRepository({ rpc } as unknown as Parameters<typeof createSupabaseRepository>[0]);
+
+  it('keeps lineup-only saves separate from explicit Sheet 2 clearing', async () => {
+    const rpc = vi.fn().mockResolvedValue({ error: null });
+    const repo = repository(rpc);
+    await repo.saveTeams([team], 'opener');
+    await repo.saveTeams([team], 'opener', { exposures: [], outrightPositions: [] });
+    expect(rpc).toHaveBeenNthCalledWith(1, 'replace_slate_teams', expect.objectContaining({ target_slate_id: 'opener' }));
+    expect(rpc).toHaveBeenNthCalledWith(2, 'replace_slate_workbook', expect.objectContaining({
+      target_slate_id: 'opener', replacement_exposures: [], replacement_outrights: [],
+    }));
+  });
+
+  it('submits one complete workbook and never retries a failed RPC as separate writes', async () => {
+    const rpc = vi.fn().mockResolvedValue({ error: { message: 'Rejected' } });
+    await expect(repository(rpc).saveTeams([team], 'opener', {
+      exposures: [{ playerName: 'Player', playerKey: 'player' }],
+      outrightPositions: [{ playerName: 'Player', backStake: 1, priceTaken: 3, grossReturn: 3, netResult: 2 }],
+    })).rejects.toThrow(/Rejected/);
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(rpc).toHaveBeenCalledWith('replace_slate_workbook', {
+      target_slate_id: 'opener',
+      replacement_teams: [expect.objectContaining({ slate_id: 'opener' })],
+      replacement_players: expect.arrayContaining([expect.objectContaining({ team_id: 'opener__imported-lineup-1' })]),
+      replacement_exposures: [expect.objectContaining({ player_key: 'player' })],
+      replacement_outrights: [expect.objectContaining({ net_result: 2 })],
     });
   });
 });

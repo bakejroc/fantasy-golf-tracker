@@ -41,6 +41,16 @@ export function DataStatusPanel({
   onRefresh,
 }: DataStatusPanelProps) {
   const displayedSlateOptions = slateOptions.length > 0 ? slateOptions : [createLegacySlateOption()];
+  const feedLabel = isLoading
+    ? 'Loading'
+    : error
+      ? 'Unavailable'
+      : !tournament
+        ? 'Not loaded'
+        : sourceName === 'espn'
+          ? 'ESPN scores'
+          : 'Mock data';
+  const feedTone = error && !isLoading ? 'warn' : 'info';
 
   return (
     <Card className="p-5">
@@ -49,7 +59,7 @@ export function DataStatusPanel({
           <Database size={18} className="text-emerald-500" />
           <h2 className="text-lg font-black">Data source</h2>
         </div>
-        <Chip tone={sourceName === 'espn' ? 'good' : 'info'}>{sourceName === 'espn' ? 'Live' : 'Mock'}</Chip>
+        <span role="status"><Chip tone={feedTone}>{feedLabel}</Chip></span>
       </div>
       <label className="mt-4 block text-sm font-black text-slate-700 dark:text-slate-200">
         Source mode
@@ -121,8 +131,8 @@ export function DataStatusPanel({
           {storageStatus.error}
         </p>
       )}
-      <button onClick={onRefresh} className="mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black shadow-sm hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]">
-        <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />
+      <button type="button" onClick={onRefresh} disabled={isLoading} className="mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black shadow-sm hover:bg-white disabled:cursor-wait disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]">
+        <RefreshCw size={16} aria-hidden="true" className={isLoading ? 'motion-safe:animate-spin' : ''} />
         Refresh {selectedSource === 'espn' ? 'ESPN Live' : 'mock data'}
       </button>
     </Card>

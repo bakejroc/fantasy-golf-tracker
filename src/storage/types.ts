@@ -123,9 +123,8 @@ export interface TeamRepository {
   ensureSlateForTournament: (tournament: Tournament, source: DataSourceName) => Promise<SlateOption>;
   ensureSlateForCalendarEvent: (event: TournamentCalendarEvent, source: DataSourceName) => Promise<SlateOption>;
   loadTeams: (slateId?: string) => Promise<FantasyTeam[]>;
-  saveTeams: (teams: FantasyTeam[], slateId?: string) => Promise<void>;
+  saveTeams: (teams: FantasyTeam[], slateId?: string, extras?: SlateExtras) => Promise<void>;
   loadSlateExtras: (slateId?: string) => Promise<SlateExtras>;
-  saveSlateExtras: (extras: SlateExtras, slateId?: string) => Promise<void>;
   resetTeams: (slateId?: string) => Promise<FantasyTeam[]>;
   loadAuditLogs: (slateId?: string) => Promise<SlateAuditLog[]>;
   recordAuditLog: (input: SlateAuditInput, slateId?: string) => Promise<void>;

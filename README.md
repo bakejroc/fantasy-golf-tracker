@@ -2,6 +2,12 @@
 
 Fantasy golf tracker built with Vite, React, TypeScript, Tailwind, Vitest, Supabase-ready shared storage, LocalStorage fallback, ESPN data, and Netlify.
 
+## Following a tournament
+
+Choose the tournament at the top of any tab. During breaks the app remembers a saved selection, including a future opener. A current event takes priority at startup. ESPN refreshes every minute during play and every five minutes for scheduled events while the tab is visible. A failed refresh keeps the last successful scores for that event and shows a warning. A new event never inherits the previous leaderboard.
+
+Star a lineup on the dashboard to pin it on this device. Choose **My picks** to limit the leaderboard to matched golfers in the loaded teams. Open a golfer for the hole card and points breakdown. Rankings are estimates based on ESPN data, with shared placement for tied scores and a separate winner after a playoff. The under-70 bonus assumes four rounds. Missing hole data can leave estimates incomplete.
+
 ## What It Does
 
 - Create, edit, and delete fantasy teams.
@@ -96,45 +102,27 @@ VITE_SUPABASE_URL=your-project-url
 VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
 
-If either env var is missing, or Supabase fails to load/save, the app falls back to LocalStorage so the deployed site still works.
+Without both values the app runs in local demo mode. With both values it requires a signed-in tracker account. Shared read or write failures disable editing and never copy shared teams to browser storage. Reload and verify the selected tournament before retrying a failed save.
 
-The Data Status panel shows the active team storage mode:
+### Private shared setup
 
-- **Shared Supabase storage**: teams are saved to the shared active slate.
-- **Local browser storage**: teams are saved only in the current browser.
+Use a fresh, isolated Supabase project for staging. Keep the legacy project paused. Do not copy previous lineups or use a service key in the browser.
 
-### Supabase Setup
+1. Before connecting any clients, run these scripts in order in the staging SQL editor.
+   - `docs/supabase-schema.sql` creates the tables and enables row level security.
+   - `docs/supabase-atomic-team-replacement.sql` installs the roster and workbook functions. Reapply this file in staging if only the original roster function is installed.
+   - `docs/supabase-private-shared.sql` installs the editor and viewer policies. Review unexpected existing policies separately.
+   - On a disposable database, run the base SQL tests below before adding the Google policy.
+   - Run `docs/supabase-google-invitations.sql` once on a project with no Auth users. It restricts sign-ups across the project. Run `scripts/test-google-invitations.sql` to check permissions with rolled-back fixtures.
+2. Follow [Google sign-in for private staging](docs/google-sign-in.md) to configure OAuth and grant access. Viewers can read slates and lineups. Only editors can write or read the private exposure, outright, snapshot and audit tables.
+3. Set both browser variables above in `.env.staging.local` for the staging project and run `npm run dev -- --mode staging --port 3000 --strictPort`. Verify with synthetic data and separate editor and viewer sessions.
+4. Save a lineup-only workbook, verify readback from the viewer, then repeat with a synthetic Sheet 2. Verify a neighbouring slate stays unchanged. Test a snapshot restore and verify the viewer cannot read private records.
 
-1. Create a Supabase project.
-2. Open the Supabase SQL editor.
-3. Run `docs/supabase-schema.sql`.
-4. Copy the project URL and anon key.
-5. Add them to `.env.local` for local development.
-6. Add the same variables in Netlify under **Site configuration > Environment variables**.
-7. Redeploy Netlify.
+For a disposable database with Supabase auth functions and roles, run `scripts/test-atomic-team-replacement.sql` and `scripts/test-private-shared-launch.sql` as the database owner before installing the Google policy. Both scripts roll back their fixtures. Run `npm test` and `npm run build` for client checks.
 
-The Phase 4 schema uses beginner-readable tables:
+### Save behaviour
 
-- `competitions`
-- `slates`
-- `teams`
-- `team_players`
-- `slate_exposures`
-- `outright_positions`
-
-Phase 6 adds optional tournament metadata to `slates` so teams can be stored against a selected tournament slate instead of only one shared current slate. Re-run `docs/supabase-schema.sql` in Supabase SQL Editor to add the nullable metadata columns safely.
-
-Phase 6.5 adds `slate_exposures` and `outright_positions`. Re-run `docs/supabase-schema.sql` before testing Sheet 2 import against shared Supabase storage. Without those tables, the app will fall back to LocalStorage and show a storage error.
-
-Phase 8 adds `upload_audit_logs` and `slate_snapshots`. Re-run `docs/supabase-schema.sql` before using admin audit/snapshot restore against shared Supabase storage.
-
-Add an admin passcode for operational safety:
-
-```text
-VITE_ADMIN_PASSCODE=choose-a-private-passcode
-```
-
-Add it to `.env.local` for local testing and to Netlify environment variables for production. This passcode only gates the app UI so normal visitors do not accidentally overwrite shared slates. It is not true security because Vite browser environment variables are shipped to the browser bundle. Proper enforcement belongs in a later Supabase Auth + Row Level Security phase.
+Lineup-only imports preserve the existing Sheet 2. Sheet 2 replacement is opt-in. When selected, both collections are replaced with the workbook contents in the same transaction as the teams. Check the preview before saving, especially when one collection is empty. Duplicate golfers within one lineup are rejected. Repeated combinations across lineups are flagged and retained. A snapshot restore replaces all three together, including empty collections. Snapshot creation precedes a confirmed replacement. The audit entry is a separate request after a successful write. If logging fails, verify the saved data before attempting another import.
 
 ## Dashboard Navigation
 
@@ -155,13 +143,13 @@ The Data Status panel includes a **Slate** selector.
 - The old `fantasy-golf-tracker-current-slate` row is treated as legacy data and hidden from the normal tournament dropdown.
 - Saved Supabase tournament slates can be selected later to review or update that slate.
 - LocalStorage fallback intentionally remains simple and uses one `Local Browser Slate`.
-- Phase 7 adds a Teams-page Slate Manager that reads ESPN's 2026 PGA calendar, lets you search Past / Current / Upcoming tournaments, and creates/reuses a Supabase slate for the selected ESPN event.
+- The Teams page loads the current ESPN calendar and includes next season in December. Editors can prepare a tournament slate in advance.
 
 Workbook imports, manual team edits, player picker changes, and replace/append actions all save to the currently selected slate.
 
-Shared Supabase slates are read-only by default. Unlock admin mode on the Teams page before uploading workbooks, replacing slates, creating/editing/deleting manual teams, or adding/removing golfers. LocalStorage fallback remains editable without admin unlock.
+Shared edits require an editor account. Local demo mode remains editable.
 
-When replacing a shared slate, the app creates a snapshot first, then asks for confirmation and names the target tournament. The Teams page shows recent audit logs and available snapshots. Admins can restore a full previous slate snapshot if a workbook replacement goes wrong.
+After confirmation, the app takes a snapshot before replacing a shared slate. Editors can review the audit history and restore snapshots on the Teams page.
 
 Historical leaderboard loading is attempted by ESPN event date/id. If ESPN does not return a usable leaderboard for a selected historical event, the app still lets you manage/upload that tournament slate and shows a clear leaderboard-unavailable state.
 

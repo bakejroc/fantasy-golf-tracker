@@ -15,6 +15,7 @@ interface LeaderboardProps {
 }
 
 export function Leaderboard({ summaries, players, tournamentStatus, expandedTeamId, onExpandedTeamChange }: LeaderboardProps) {
+  const ranks = new Map<number, number>();
   const playersById = new Map(players.map((player) => [player.id, player]));
 
   return (
@@ -24,7 +25,7 @@ export function Leaderboard({ summaries, players, tournamentStatus, expandedTeam
         <h2 className="text-lg font-black">Leaderboard</h2>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[920px] border-separate border-spacing-0 text-left text-sm">
+        <table className="team-table w-full min-w-[920px] border-separate border-spacing-0 text-left text-sm">
           <thead className="bg-slate-50/90 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
             <tr>
               <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Rank</th>
@@ -35,8 +36,9 @@ export function Leaderboard({ summaries, players, tournamentStatus, expandedTeam
           </thead>
           <tbody>
             {summaries.map((summary, index) => {
+              if (!ranks.has(summary.totalPoints)) ranks.set(summary.totalPoints, index + 1);
               const isExpanded = expandedTeamId === summary.team.id;
-              const breakdowns = scoreTeamDraftKings(
+              const breakdowns = !isExpanded ? [] : scoreTeamDraftKings(
                 { ...summary.team, golferIds: summary.matchedGolferIds },
                 { id: '', name: '', course: '', location: '', currentRound: 1, status: tournamentStatus, startsAt: '', updatedAt: '', players },
               );
@@ -46,12 +48,12 @@ export function Leaderboard({ summaries, players, tournamentStatus, expandedTeam
                     className="cursor-pointer align-middle hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5"
                     onClick={() => onExpandedTeamChange?.(isExpanded ? undefined : summary.team.id)}
                   >
-                    <td className="border-b border-slate-100 px-4 py-4 text-xl font-black text-slate-400 dark:border-white/10">#{index + 1}</td>
+                    <td className="border-b border-slate-100 px-4 py-4 text-xl font-black text-slate-400 dark:border-white/10">{summary.matchedGolferIds.length ? '#' + ranks.get(summary.totalPoints) : '—'}</td>
                     <td className="border-b border-slate-100 px-4 py-4 dark:border-white/10">
-                      <p className="font-black">{summary.team.name}</p>
+                      <button className="text-left font-black" aria-expanded={isExpanded}>{summary.team.name}</button>
                       <p className="text-slate-500 dark:text-slate-400">{summary.team.manager}</p>
                     </td>
-                    <td className="border-b border-slate-100 px-4 py-4 text-right text-xl font-black dark:border-white/10">{formatPoints(summary.totalPoints)}</td>
+                    <td className="border-b border-slate-100 px-4 py-4 text-right text-xl font-black dark:border-white/10">{summary.matchedGolferIds.length ? formatPoints(summary.totalPoints) : '—'}</td>
                     <td className="border-b border-slate-100 px-4 py-4 dark:border-white/10">
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200">Active {summary.activeCount}</span>

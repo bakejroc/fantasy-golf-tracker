@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 
 interface ConfirmModalProps {
@@ -10,8 +11,14 @@ interface ConfirmModalProps {
 }
 
 export function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel, isDanger = false }: ConfirmModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
+    <dialog aria-label={title} ref={ref} onCancel={onCancel} className="m-auto w-full max-w-lg rounded-3xl bg-transparent text-inherit backdrop:bg-slate-950/70">
       <section className="w-full max-w-lg rounded-3xl border border-white/10 bg-white p-5 shadow-2xl dark:bg-slate-950">
         <div className="flex items-start gap-3">
           <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${isDanger ? 'bg-rose-100 text-rose-700 dark:bg-rose-400/10 dark:text-rose-200' : 'bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-100'}`}>
@@ -43,6 +50,6 @@ export function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel
           </button>
         </div>
       </section>
-    </div>
+    </dialog>
   );
 }

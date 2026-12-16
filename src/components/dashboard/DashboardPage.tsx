@@ -1,14 +1,15 @@
-import { AlertTriangle, ArrowRight, BarChart3, CircleDot, Database, ShieldCheck, Trophy, Users } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Course } from '../ui/Course';
+import { useState, type ReactNode } from 'react';
+import { ArrowRight, ChevronDown, Flag, RefreshCw, Star, Users } from 'lucide-react';
 import type { DataSourceName, TeamSummary, Tournament } from '../../data/types';
 import type { StorageStatus } from '../../storage/types';
-import { getPlayerLeaderboardRows, getTopTeams } from '../../utils/dashboard';
+import { getPlayerLeaderboardRows } from '../../utils/dashboard';
 import { getExposurePulse } from '../../utils/exposure';
-import { formatPoints, formatScoreToPar, formatStatus, statusClassName } from '../../utils/formatting';
+import { formatPoints, formatScoreToPar } from '../../utils/formatting';
+
 import type { AppTab } from '../layout/AppShell';
 import { Card } from '../ui/Card';
-import { Chip } from '../ui/Chip';
-import { EmptyState } from '../ui/EmptyState';
+import { ConfirmModal } from '../ui/ConfirmModal';
 
 interface DashboardPageProps {
   tournament?: Tournament;
@@ -19,12 +20,23 @@ interface DashboardPageProps {
   error?: string;
   dataStatusPanel: ReactNode;
   isTeamsLoading: boolean;
+  isLoading: boolean;
   onResetTeams: () => void;
   onTabChange: (tab: AppTab) => void;
   onTeamSelect: (teamId: string) => void;
+  onPlayerSelect: (playerId: string) => void;
+  onRefresh: () => void;
+  readOnly: boolean;
 }
 
-const formatPercent = (value: number): string => `${value}%`;
+function readPins(key: string): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 export function DashboardPage({
   tournament,
@@ -35,219 +47,272 @@ export function DashboardPage({
   error,
   dataStatusPanel,
   isTeamsLoading,
+  isLoading,
   onResetTeams,
   onTabChange,
   onTeamSelect,
+  onPlayerSelect,
+  onRefresh,
+  readOnly,
 }: DashboardPageProps) {
   const players = tournament?.players ?? [];
   const pulse = getExposurePulse(players, summaries);
-  const topPlayers = getPlayerLeaderboardRows(players, 'position', tournament?.status ?? 'live').slice(0, 10);
-  const topTeams = getTopTeams(summaries, 3);
-  const activeCount = players.filter((player) => player.status === 'active').length;
-  const scheduledCount = players.filter((player) => player.status === 'scheduled').length;
-
+  const [reset, setReset] = useState(false);
+  const [owned, setOwned] = useState(false);
+  const [search, setSearch] = useState('');
+  const key = 'fgt:pins:' + (storageStatus.isShared ? 'shared' : 'local') + ':' + tournament?.id;
+  const [pins, setPins] = useState(() => readPins(key));
+  const toggle = (id: string) => {
+    const updated = pins.includes(id) ? pins.filter((p) => p !== id) : [...pins, id];
+    setPins(updated);
+    try {
+      localStorage.setItem(key, JSON.stringify(updated));
+    } catch {
+      /* Session-only pins. */
+    }
+  };
+  const tracked = new Set(summaries.flatMap((s) => s.matchedGolferIds));
+  const leaders = getPlayerLeaderboardRows(players, 'position', tournament?.status)
+    .filter((row) => !owned || tracked.has(row.player.id))
+    .slice(0, 8);
+  const live = tournament?.status === 'live';
+  const hasScores = players.length > 0 && tournament?.status !== 'scheduled';
+  const title = tournament?.name ?? (isLoading ? 'Loading tournament…' : 'Scores unavailable');
+  const rank = new Map<number, number>();
+  const teams = summaries
+    .map((s, i) => {
+      if (!rank.has(s.totalPoints)) rank.set(s.totalPoints, i + 1);
+      return { ...s, rank: rank.get(s.totalPoints), pinned: pins.includes(s.team.id) };
+    })
+    .filter(({ team }) =>
+      [team.name, team.manager, ...team.golferIds].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
+    )
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  const date = tournament && new Date(tournament.startsAt);
+  const labels = [
+    ['Lineups', isTeamsLoading ? '…' : summaries.length],
+    ['Golfers picked', pulse.selectionsTracked],
+    ['Matched', players.length && pulse.selectionsTracked ? pulse.matchedPercent + '%' : '—'],
+    ['Best DK score', hasScores && summaries[0]?.matchedGolferIds.length ? formatPoints(summaries[0].totalPoints) : '—'],
+  ];
   return (
-    <div className="grid gap-5">
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]">
-        <Card className="p-6 sm:p-7">
-          <div className="flex flex-wrap gap-2">
-            <Chip tone={sourceName === 'espn' ? 'good' : 'info'}>
-              <CircleDot size={12} className="mr-1" />
-              {sourceName === 'espn' ? 'ESPN Live connected' : 'Mock mode'}
-            </Chip>
-            <Chip tone={storageStatus.isShared ? 'good' : 'warn'}>
-              <ShieldCheck size={12} className="mr-1" />
-              {storageStatus.isShared ? 'Shared slate' : 'Local slate'}
-            </Chip>
+    <div className="grid min-w-0 gap-4">
+      <section className="course-banner">
+        <Course />
+        <div className="relative z-10 max-w-3xl">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-widest">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#d6eb83]" />
+              {error
+                ? 'Check feed'
+                : !tournament
+                  ? 'Connecting'
+                  : live
+                    ? 'Round ' + tournament.currentRound
+                    : tournament.status === 'complete'
+                      ? 'Final'
+                      : 'Upcoming'}
+            </span>
+            {sourceName === 'espn' ? 'PGA Tour' : 'Practice'} ·{' '}
+            {date && Number.isFinite(+date)
+              ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+              : 'Golf'}
           </div>
-          <h1 className="mt-5 max-w-4xl text-4xl font-black leading-[0.95] tracking-tight text-slate-950 dark:text-white sm:text-5xl lg:text-6xl">
-            One screen for fantasy golf and trading exposure.
-          </h1>
-          <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
-            Track uploaded teams, live player scoring, cut status, ownership leverage, and outright result exposure without
-            everyone needing the same workbook on their own machine.
-          </p>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-              <b className="block text-2xl font-black">{pulse.selectionsTracked}</b>
-              <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Selections tracked</span>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-              <b className="block text-2xl font-black">{summaries.length}</b>
-              <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Fantasy teams</span>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-              <b className="block text-2xl font-black">{formatPercent(pulse.matchedPercent)}</b>
-              <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Players matched</span>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-              <b className="block text-2xl font-black">{sourceName === 'espn' ? 'Live' : 'Mock'}</b>
-              <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Scoring source</span>
-            </div>
+          <h1 className="mt-4 max-w-[19ch] font-serif text-[clamp(2rem,4vw,3.8rem)] leading-[1.03] tracking-tight">{title}</h1>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              onClick={onRefresh}
+              disabled={isLoading}
+              className="inline-flex items-center gap-2 rounded-full bg-[#dcf18c] px-4 py-2.5 text-sm font-bold text-[#10312b]"
+            >
+              <RefreshCw size={15} className={isLoading ? 'animate-spin' : ''} />
+              Refresh
+            </button>
+            <span className="text-xs font-medium text-white/90">
+              {lastSuccessfulLoadAt ? 'Updated ' + new Date(lastSuccessfulLoadAt).toLocaleTimeString() : 'Awaiting scores'}
+              {live && sourceName === 'espn' ? ' · Every 60s' : ''}
+            </span>
           </div>
-        </Card>
-
+        </div>
+      </section>
+      {(error || storageStatus.error) && (
+        <div role="alert" className="rounded-xl bg-amber-100 p-3 text-sm text-amber-950">
+          {storageStatus.error ||
+            (players.length
+              ? 'Refresh failed. Showing the last available scores.'
+              : 'ESPN is unavailable. Try refreshing or choose another tournament.')}
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {labels.map(([label, value]) => (
+          <Card key={label} className="px-4 py-3 sm:px-5">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-300">{label}</div>
+            <div className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{value}</div>
+          </Card>
+        ))}
+      </div>
+      {pulse.unmatchedSelections > 0 && players.length > 0 && (
+        <p className="rounded-xl bg-amber-100 p-3 text-sm text-amber-950">
+          Partial scores · {pulse.unmatchedSelections} unmatched picks. Check names in the data panel below.
+        </p>
+      )}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
-          <div className="border-b border-slate-200/70 p-5 dark:border-white/10">
-            <h2 className="text-lg font-black">Top 3 fantasy teams</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Fast glance for the syndicate leaderboard.</p>
+          <div className="board-heading">
+            <h2>
+              <Users size={19} />
+              Lineups
+            </h2>
+            <button onClick={() => onTabChange('teams')}>
+              {readOnly ? 'View teams' : 'Manage'}
+              <ArrowRight size={16} />
+            </button>
           </div>
-          <div className="grid gap-3 p-5">
-            {topTeams.map((summary, index) => (
-              <button
-                key={summary.team.id}
-                type="button"
-                onClick={() => onTeamSelect(summary.team.id)}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/70 p-4 text-left transition hover:border-emerald-300 hover:bg-emerald-50/70 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-emerald-400/30 dark:hover:bg-emerald-400/5"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 font-black text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
-                    {index + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-black">{summary.team.name}</p>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                      {summary.team.manager} / {summary.scheduledCount} scheduled / {summary.madeCutCount} made / {summary.missedCutCount} missed
-                    </p>
+          {summaries.length > 0 && (
+            <div className="px-4 pb-3">
+              <input
+                type="search"
+                aria-label="Find a lineup"
+                placeholder="Search teams, managers or golfers"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-transparent px-3 py-2 text-sm dark:border-white/20"
+              />
+            </div>
+          )}
+          <div className="max-h-[460px] overflow-y-auto">
+            {teams.map(({ team, totalPoints, matchedGolferIds, unmatchedRosterIds, rank, pinned }) => (
+              <div key={team.id} className="board-row">
+                <button
+                  type="button"
+                  className="grid h-11 w-10 shrink-0 place-items-center"
+                  aria-label={(pinned ? 'Unpin ' : 'Pin ') + team.name}
+                  aria-pressed={pinned}
+                  onClick={() => toggle(team.id)}
+                >
+                  <Star
+                    size={17}
+                    fill={pinned ? 'currentColor' : 'none'}
+                    className={pinned ? 'text-amber-500' : 'text-slate-400'}
+                  />
+                </button>
+                <button
+                  className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 text-left"
+                  onClick={() => onTeamSelect(team.id)}
+                >
+                  <div className="min-w-0 flex-1">
+                    <strong className="block truncate">{team.name}</strong>
+                    <span className="block truncate text-xs text-slate-500 dark:text-slate-300">
+                      {team.manager} ·{' '}
+                      {players.length
+                        ? matchedGolferIds.length + '/' + team.golferIds.length + ' matched'
+                        : team.golferIds.length + ' picks'}
+                    </span>
                   </div>
-                </div>
-                <b className="text-lg font-black">{formatPoints(summary.totalPoints)}</b>
+                  <span className="text-right font-bold">
+                    {hasScores && matchedGolferIds.length ? formatPoints(totalPoints) : '—'}
+                    <span className="block text-xs font-normal text-slate-500 dark:text-slate-300">
+                      {hasScores && matchedGolferIds.length ? (unmatchedRosterIds.length ? 'Partial' : '#' + rank) : 'Pending'}
+                    </span>
+                  </span>
+                </button>
+              </div>
+            ))}
+          </div>
+          {!teams.length && (
+            <div className="p-6 text-center text-sm">
+              {isTeamsLoading ? (
+                'Loading lineups…'
+              ) : search ? (
+                'No matching lineups'
+              ) : readOnly ? (
+                'Waiting for the first lineup.'
+              ) : (
+                <button className="font-bold underline" onClick={() => onTabChange('teams')}>
+                  Add the first lineup
+                </button>
+              )}
+            </div>
+          )}
+          <p className="border-t border-slate-200/70 px-4 py-3 text-xs text-slate-500 dark:border-white/10 dark:text-slate-300">
+            Star a lineup to keep it at the top on this device.
+          </p>
+        </Card>
+        <Card>
+          <div className="board-heading">
+            <h2>
+              <Flag size={18} />
+              Leaderboard
+            </h2>
+            <button onClick={() => onTabChange('players')}>
+              All players <ArrowRight size={16} />
+            </button>
+          </div>
+          <div className="flex gap-2 px-4 pb-3">
+            {['Field', 'My picks'].map((l, i) => (
+              <button key={l} aria-pressed={owned === !!i} onClick={() => setOwned(!!i)} className="segment">
+                {l}
               </button>
             ))}
-            {topTeams.length === 0 && <EmptyState title="No fantasy teams yet" message="Create or import teams to populate the syndicate standings." />}
           </div>
+          <div className="score-grid bg-slate-100 text-xs font-semibold text-slate-500 dark:bg-white/5 dark:text-slate-300">
+            <span>Pos</span>
+            <span>Player</span>
+            <span>Par</span>
+            <span>Thru</span>
+            <span>DK</span>
+          </div>
+          {leaders.map(({ player, dkPoints }) => (
+            <button key={player.id} className="score-grid board-row text-left" onClick={() => onPlayerSelect(player.id)}>
+              <span className="text-slate-500 dark:text-slate-300">{player.position ?? '—'}</span>
+              <span className="truncate font-semibold">
+                {player.name}
+                {tracked.has(player.id) && (
+                  <span title="In your lineups" className="ml-1 text-emerald-500">
+                    ●
+                  </span>
+                )}
+              </span>
+              <span>{formatScoreToPar(player.scoreToPar)}</span>
+              <span>{player.status === 'missed-cut' ? 'CUT' : player.status === 'withdrawn' ? 'WD' : player.thru || '—'}</span>
+              <b className="text-emerald-800 dark:text-emerald-300">{hasScores ? formatPoints(dkPoints) : '—'}</b>
+            </button>
+          ))}
+          {!leaders.length && (
+            <p className="p-6 text-center text-sm">
+              {players.length
+                ? 'No picks matched this field.'
+                : isLoading
+                  ? 'Loading field…'
+                  : 'The field has not been published yet.'}
+            </p>
+          )}
         </Card>
       </div>
-
-      {error && <Card className="border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-950/30 dark:text-rose-200">{error}</Card>}
-
-      <div className="grid gap-5">
-        <div className="grid auto-rows-min items-start gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <Card className="h-fit self-start rounded-xl p-2.5">
-            <div className="flex items-center gap-1.5">
-              <Database size={13} className="text-emerald-500" />
-              <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Tournament</p>
-            </div>
-            <p className="mt-1 truncate text-sm font-black">{tournament?.name ?? 'Loading'}</p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{tournament?.course ?? 'Waiting for data'}</p>
-          </Card>
-          <Card className="h-fit self-start rounded-xl p-2.5">
-            <div className="flex items-center gap-1.5">
-              <Users size={13} className="text-sky-500" />
-              <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Players loaded</p>
-            </div>
-            <p className="mt-1 text-sm font-black">{players.length}</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {activeCount} active / {scheduledCount} scheduled
-            </p>
-          </Card>
-          <Card className="h-fit self-start rounded-xl p-2.5">
-            <div className="flex items-center gap-1.5">
-              <AlertTriangle size={13} className="text-amber-500" />
-              <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Unmatched</p>
-            </div>
-            <p className="mt-1 text-sm font-black">{pulse.unmatchedSelections}</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Need match</p>
-          </Card>
-          <Card className="h-fit self-start rounded-xl p-2.5">
-            <div className="flex items-center gap-1.5">
-              <CircleDot size={13} className="text-emerald-500" />
-              <p className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">Last update</p>
-            </div>
-            <p className="mt-1 text-sm font-black">{lastSuccessfulLoadAt ? new Date(lastSuccessfulLoadAt).toLocaleTimeString() : '-'}</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{tournament?.status ?? 'No status'}</p>
-          </Card>
-        </div>
-
-        <Card>
-          <div className="flex flex-col gap-3 border-b border-slate-200/70 p-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <BarChart3 size={20} className="text-sky-500" />
-                <h2 className="text-lg font-black">Individual leaderboard snapshot</h2>
-              </div>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Top 10 players, live hole status and DK points.</p>
-            </div>
-            <button type="button" onClick={() => onTabChange('players')} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-black hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]">
-              Open players <ArrowRight size={16} />
-            </button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-sm">
-              <thead className="bg-slate-50/90 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
-                <tr>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Rank</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Player</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Total</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Thru</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">DK Pts</th>
-                  <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topPlayers.map((row, index) => (
-                  <tr key={row.player.id} className="hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5">
-                    <td className="border-b border-slate-100 px-4 py-3 font-black text-slate-400 dark:border-white/10">#{row.player.position ?? index + 1}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{row.player.name}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatScoreToPar(row.player.scoreToPar)}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">{row.player.thru}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 font-black dark:border-white/10">{formatPoints(row.dkPoints)}</td>
-                    <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-black ${statusClassName(row.player.status)}`}>{formatStatus(row.player.status)}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {topPlayers.length === 0 && <div className="p-5"><EmptyState title="No player data loaded" message="Refresh the selected tournament source to populate the live board." /></div>}
-          </div>
-        </Card>
-
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <Card>
-            <div className="border-b border-slate-200/70 p-5 dark:border-white/10">
-              <h2 className="text-lg font-black">Risk pulse</h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Trading-style summary from real fantasy state.</p>
-            </div>
-            <div className="grid gap-3 p-5">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-                <span className="text-sm text-slate-500 dark:text-slate-400">Biggest fantasy exposure</span>
-                <b className="text-right">{pulse.highestExposure ? `${pulse.highestExposure.player.name} ${pulse.highestExposure.ourExposure}%` : 'None'}</b>
-              </div>
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-                <span className="text-sm text-slate-500 dark:text-slate-400">Unmatched roster slots</span>
-                <b>{pulse.unmatchedSelections}</b>
-              </div>
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-                <span className="text-sm text-slate-500 dark:text-slate-400">Cut pressure</span>
-                <b>{pulse.cutPressureCount} players</b>
-              </div>
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-                <span className="text-sm text-slate-500 dark:text-slate-400">Outright book</span>
-                <b>Not connected yet</b>
-              </div>
-            </div>
-          </Card>
-          <div className="grid content-start gap-5">
-          {dataStatusPanel}
-          <div className="rounded-2xl border border-slate-200 bg-white/70 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
-            <button
-              type="button"
-              onClick={onResetTeams}
-              disabled={isTeamsLoading || storageStatus.isShared}
-              className="w-full rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm font-black shadow-sm hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
-            >
-              {isTeamsLoading ? 'Loading teams...' : storageStatus.isShared ? 'Demo reset disabled' : 'Reset demo teams'}
-            </button>
-            <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
-              {storageStatus.isShared
-                ? 'Shared slates protect uploaded lineups. Use workbook replace on the Teams page when you deliberately want to overwrite a slate.'
-                : 'Local demo reset only affects this browser.'}
-            </p>
-          </div>
-          </div>
-        </div>
-      </div>
+      <details className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
+        <summary className="flex cursor-pointer items-center justify-between font-semibold">
+          Score source, matching and storage <ChevronDown size={18} />
+        </summary>
+        <div className="mt-4">{dataStatusPanel}</div>
+        {!storageStatus.isShared && (
+          <button className="mt-4 text-sm underline" onClick={() => setReset(true)}>
+            Reset demo teams
+          </button>
+        )}
+      </details>
+      {reset && (
+        <ConfirmModal
+          title="Reset demo teams?"
+          message="Your local lineups will be replaced with demo teams."
+          confirmLabel="Reset teams"
+          isDanger
+          onCancel={() => setReset(false)}
+          onConfirm={() => {
+            setReset(false);
+            onResetTeams();
+          }}
+        />
+      )}
     </div>
   );
 }

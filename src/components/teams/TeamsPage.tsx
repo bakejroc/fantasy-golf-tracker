@@ -13,6 +13,7 @@ import { AdminSafetyPanel } from './AdminSafetyPanel';
 import { SlateManagerPanel } from './SlateManagerPanel';
 
 interface TeamsPageProps {
+  readOnly?: boolean;
   teams: FantasyTeam[];
   players: Player[];
   summaries: TeamSummary[];
@@ -32,14 +33,11 @@ interface TeamsPageProps {
   outrightCount: number;
   canImportToSelectedSlate: boolean;
   canEditSharedSlate: boolean;
-  hasAdminPasscode: boolean;
   isAdminUnlocked: boolean;
   adminDisabledReason?: string;
   auditLogs: SlateAuditLog[];
   snapshots: SlateSnapshot[];
   targetSlateLabel: string;
-  onAdminUnlock: (passcode: string) => boolean;
-  onAdminLock: () => void;
   onRestoreSnapshot: (snapshotId: string) => void;
   onCalendarEventSelect: (eventId: string) => void;
   onCreateTeam: (name: string, manager: string) => void;
@@ -50,8 +48,8 @@ interface TeamsPageProps {
   onDeleteTeam: (teamId: string) => void;
   onAddGolfer: (teamId: string, playerId: string) => void;
   onRemoveGolfer: (teamId: string, playerId: string) => void;
-  onAppendImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => void;
-  onReplaceImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => void;
+  onAppendImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => Promise<boolean>;
+  onReplaceImportedTeams: (teams: FantasyTeam[], extras: { exposures: SlateExposure[]; outrightPositions: OutrightPosition[] }) => Promise<boolean>;
 }
 
 export function TeamsPage({
@@ -74,14 +72,12 @@ export function TeamsPage({
   outrightCount,
   canImportToSelectedSlate,
   canEditSharedSlate,
-  hasAdminPasscode,
   isAdminUnlocked,
+  readOnly = false,
   adminDisabledReason,
   auditLogs,
   snapshots,
   targetSlateLabel,
-  onAdminUnlock,
-  onAdminLock,
   onRestoreSnapshot,
   onCalendarEventSelect,
   onCreateTeam,
@@ -100,7 +96,9 @@ export function TeamsPage({
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="grid gap-5">
+      <div className="grid min-w-0 content-start gap-4">
+        <details className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
+          <summary className="cursor-pointer font-semibold">Search the tournament calendar</summary>
         <SlateManagerPanel
           events={calendarEvents}
           selectedEventId={selectedCalendarEventId}
@@ -114,26 +112,28 @@ export function TeamsPage({
           onEventSelect={onCalendarEventSelect}
         />
 
+        </details>
+        {storageStatus.isShared && !readOnly && <details className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
+          <summary className="cursor-pointer font-semibold">Change history and snapshots</summary>
         <AdminSafetyPanel
+          key={selectedSlate?.id}
           storageStatus={storageStatus}
           isAdminUnlocked={isAdminUnlocked}
-          hasAdminPasscode={hasAdminPasscode}
           auditLogs={auditLogs}
           snapshots={snapshots}
-          onUnlock={onAdminUnlock}
-          onLock={onAdminLock}
           onRestoreSnapshot={onRestoreSnapshot}
         />
+        </details>}
 
         <Card>
           <div className="flex flex-col gap-3 border-b border-slate-200/70 p-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-2xl font-black tracking-tight">Fantasy team leaderboard</h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Teams uploaded from workbook or created manually. Shared storage keeps the syndicate on one slate.
+                {teams.length} lineups · {selectedSlate?.label ?? targetSlateLabel}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            {!readOnly && <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setShowUploadTools((current) => !current)}
@@ -150,12 +150,15 @@ export function TeamsPage({
                 <PlusCircle size={16} />
                 Manual tools
               </button>
-            </div>
+            </div>}
           </div>
         </Card>
 
         {showUploadTools && (
           <LineupImportPanel
+            players={players}
+            currentTeams={teams}
+            key={`${selectedSlate?.id ?? 'local'}:${selectedCalendarEventId ?? 'none'}`}
             onAppendTeams={onAppendImportedTeams}
             onReplaceTeams={onReplaceImportedTeams}
             canImport={canImportToSelectedSlate && canEditSharedSlate}
@@ -165,9 +168,10 @@ export function TeamsPage({
           />
         )}
 
-        {showManualTools && (
+        {(showManualTools || editingTeam) && (
           <div className="grid gap-4">
             <TeamForm
+              key={selectedSlate?.id}
               editingTeam={editingTeam}
               canEdit={canEditSharedSlate}
               disabledReason={adminDisabledReason}
@@ -192,10 +196,10 @@ export function TeamsPage({
         {!isLoading && players.length > 0 && teams.length === 0 && (
           <EmptyState title="No fantasy teams yet" message="Import the weekly workbook or create a team manually to populate the leaderboard." />
         )}
-        {!isLoading && players.length === 0 && <EmptyState title="No tournament players loaded" message="Refresh ESPN Live or switch to Mock mode from the status panel." />}
+        {!isLoading && players.length === 0 && <EmptyState title="No tournament players loaded" message="Saved lineups are available below. Scores will appear when the field is published." />}
 
-        {players.length > 0 && (
-          <TeamCards
+        {teams.length > 0 && (
+          <TeamCards key={selectedSlate?.id}
             teams={teams}
             players={players}
             sourceName={selectedSource}
@@ -210,7 +214,7 @@ export function TeamsPage({
         )}
       </div>
 
-      <div className="grid content-start gap-5">{dataStatusPanel}</div>
+      <div className="grid min-w-0 content-start gap-5">{dataStatusPanel}</div>
     </div>
   );
 }

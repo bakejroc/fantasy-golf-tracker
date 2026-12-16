@@ -51,13 +51,13 @@ export const getPlayerExposureRows = (
         teamCount: exposedTeamCount,
         ourExposure: importedExposure?.ourExposure ?? ourExposure,
         fieldExposure,
-        leverage: importedExposure?.overUnder ?? (fieldExposure === undefined ? undefined : ourExposure - fieldExposure),
+        leverage: importedExposure?.overUnder ?? (fieldExposure === undefined ? undefined : (importedExposure?.ourExposure ?? ourExposure) - fieldExposure),
         wave: importedExposure?.wave,
         madeCutNote: importedExposure?.madeCutNote,
         dkPoints: scorePlayerDraftKings(player).total,
       };
     })
-    .filter((row) => row.teamCount > 0 || row.fieldExposure !== undefined || row.leverage !== undefined)
+    .filter((row) => row.teamCount > 0 || row.ourExposure > 0 || row.fieldExposure !== undefined || row.leverage !== undefined)
     .sort((left, right) => right.ourExposure - left.ourExposure || right.dkPoints - left.dkPoints);
 };
 

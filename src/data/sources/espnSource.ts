@@ -4,7 +4,7 @@ import { ESPN_PROXY_URL, ESPN_SCOREBOARD_URL, getEspnDateParam, normalizeEspnCal
 import type { EspnScoreboardResponse } from '../espnTypes';
 
 const fetchJson = async (url: string): Promise<unknown> => {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) {
     throw new Error(`${url} returned ${response.status}`);
   }

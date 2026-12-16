@@ -52,7 +52,8 @@ const isBirdieOrBetter = (par: number, strokes?: number): boolean =>
 const countThreeBirdieStreaks = (player: Player): number =>
   player.rounds.filter((round) => {
     let run = 0;
-    return round.holes.some((hole) => {
+    return round.holes.some((hole, index) => {
+      if (index && hole.hole !== round.holes[index - 1].hole % 18 + 1) run = 0;
       run = isBirdieOrBetter(hole.par, hole.strokes) ? run + 1 : 0;
       return run >= 3;
     });
@@ -67,7 +68,7 @@ const isBogeyFreeRound = (player: Player): number =>
 
 const hasAllFourRoundsUnder70 = (player: Player): boolean =>
   player.rounds.length >= 4 &&
-  player.rounds.slice(0, 4).every((round) => Number.isFinite(round.totalStrokes) && (round.totalStrokes as number) < 70);
+  player.rounds.slice(0, 4).every((round) => Number.isFinite(round.totalStrokes) && (round.totalStrokes as number) < 70 && (round.holes.length === 18 || (round.holes.length === 0 && player.thru === 'F')));
 
 export const scorePlayerDraftKings = (player: Player, tournamentStatus: Tournament['status'] = 'live'): PlayerScoreBreakdown => {
   if (player.status === 'scheduled') {
@@ -87,7 +88,7 @@ export const scorePlayerDraftKings = (player: Player, tournamentStatus: Tourname
 
   const scoredHoles = player.rounds.flatMap((round) => round.holes);
   const holeScore = scoredHoles.reduce((total, hole) => total + holePoints(hole.par, hole.strokes), 0);
-  const placementPoints = player.status === 'withdrawn' ? 0 : getPlacementPoints(player.position);
+  const placementPoints = player.status === 'withdrawn' || player.status === 'missed-cut' ? 0 : getPlacementPoints(player.position);
   const placementPointsStatus =
     placementPoints === 0 ? 'none' : tournamentStatus === 'complete' ? 'final' : 'projected';
   const streakBonus = countThreeBirdieStreaks(player) * 3;

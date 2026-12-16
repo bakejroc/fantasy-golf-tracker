@@ -1,3 +1,4 @@
+import { matchTeamRoster } from '../utils/playerMatching';
 import { Search, UserPlus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { FantasyTeam, Player } from '../data/types';
@@ -26,6 +27,9 @@ export function PlayerPicker({ teams, players, canEdit = true, disabledReason, o
     [players, query],
   );
 
+  const chosen = teams.find(team => team.id === teamId);
+  const picks = new Set(chosen ? matchTeamRoster(chosen, players).map(match => match.player?.id) : []);
+  const full = !!chosen && chosen.golferIds.length >= 6;
   return (
     <section className="rounded-2xl border border-slate-200/70 bg-white/82 p-4 shadow-soft backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/78">
       <div className="flex items-center justify-between gap-3">
@@ -48,6 +52,7 @@ export function PlayerPicker({ teams, players, canEdit = true, disabledReason, o
         </select>
       </div>
       <div className="mt-4 grid max-h-80 gap-2 overflow-auto pr-1">
+        {full && <p className="text-sm">All six spots are filled. Remove a golfer to free a spot.</p>}
         {!canEdit && disabledReason && <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{disabledReason}</p>}
         {teams.length === 0 ? (
           <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">Create a team before adding golfers.</p>
@@ -55,7 +60,7 @@ export function PlayerPicker({ teams, players, canEdit = true, disabledReason, o
           <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">No golfers match that search.</p>
         ) : (
           filteredPlayers.map((player) => {
-            const selected = teams.find((team) => team.id === teamId)?.golferIds.includes(player.id);
+            const selected = picks.has(player.id);
             return (
               <div key={player.id} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-slate-200 bg-white/60 p-3 dark:border-white/10 dark:bg-white/[0.04]">
                 <div>
@@ -66,9 +71,9 @@ export function PlayerPicker({ teams, players, canEdit = true, disabledReason, o
                 </div>
                 <button
                   onClick={() => onAddGolfer(teamId, player.id)}
-                  disabled={selected || !canEdit}
+                  disabled={selected || full || !canEdit}
                   className="rounded-full bg-slate-950 p-2 text-white disabled:cursor-not-allowed disabled:bg-stone-300 dark:bg-white dark:text-slate-950"
-                  title={!canEdit ? 'Unlock admin mode to edit shared slate' : selected ? 'Already on team' : 'Add golfer'}
+                  title={!canEdit ?  'Editing unavailable' : full ? 'Lineup full' : selected ? 'Already on team' : 'Add golfer'}
                 >
                   <UserPlus size={18} />
                 </button>

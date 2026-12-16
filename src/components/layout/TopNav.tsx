@@ -1,4 +1,4 @@
-import { BarChart3, Moon, Search, ShieldCheck, Sun, Trophy, Users } from 'lucide-react';
+import { Flag, BarChart3, Moon, Search, ShieldCheck, Sun, Trophy, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { DataSourceName } from '../../data/types';
 import type { StorageStatus } from '../../storage/types';
@@ -29,15 +29,15 @@ interface TopNavProps {
 
 export function TopNav({ activeTab, onTabChange, sourceName, storageStatus, theme, onToggleTheme }: TopNavProps) {
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-slate-50/82 backdrop-blur-2xl dark:border-white/10 dark:bg-[#071018]/82">
+    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-slate-50/95 backdrop-blur-2xl dark:border-white/10 dark:bg-[#071018]/95">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <button type="button" onClick={() => onTabChange('dashboard')} className="flex min-w-0 items-center gap-3 text-left" title="Back to dashboard">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-blue-600 font-black text-white shadow-glow">
-            FG
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#105347] font-black text-white shadow-glow">
+            <Flag size={23} fill="currentColor" />
           </span>
           <span className="min-w-0">
             <span className="block truncate text-lg font-black tracking-tight text-slate-950 dark:text-white">Fantasy Golf Tracker</span>
-            <span className="block truncate text-xs font-semibold text-slate-500 dark:text-slate-400">Live scoring / exposure / outright book</span>
+            <span className="block truncate text-xs font-semibold text-slate-500 dark:text-slate-400">Season tracker</span>
           </span>
         </button>
 
@@ -46,10 +46,11 @@ export function TopNav({ activeTab, onTabChange, sourceName, storageStatus, them
             <button
               key={item.id}
               type="button"
-              onClick={() => onTabChange(item.id)}
+              aria-current={activeTab === item.id ? 'page' : undefined}
+          onClick={() => onTabChange(item.id)}
               className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-black transition ${
                 activeTab === item.id
-                  ? 'bg-gradient-to-r from-emerald-500 to-blue-600 text-white shadow-glow'
+                  ? 'bg-[#105347] text-white'
                   : 'border border-slate-200/80 bg-white/70 text-slate-600 hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]'
               }`}
             >

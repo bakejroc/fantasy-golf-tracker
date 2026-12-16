@@ -36,12 +36,17 @@ const getCalendarStatus = (event: Pick<TournamentCalendarEvent, 'startsAt' | 'en
   const endsAt = parseDate(event.endsAt);
 
   if (startsAt && now < startsAt) return 'upcoming';
-  if (endsAt && now > endsAt) return 'past';
+  // Calendar endDate often points at the morning of the final round.
+  if (endsAt && now >= (Math.floor(endsAt / 86400000) + 1) * 86400000) return 'past';
   return 'current';
 };
 
 const getTournamentStatus = (event: EspnEvent, competition: EspnCompetition, fetchedAt: string): Tournament['status'] => {
   const now = parseDate(fetchedAt) ?? Date.now();
+  const state = competition.status?.type ?? event.status?.type;
+  if (state?.completed || state?.state === 'post') return 'complete';
+  if (state?.state === 'in') return 'live';
+  if (state?.state === 'pre') return 'scheduled';
   const startsAt = parseDate(event.date ?? competition.date);
   const endsAt = parseDate(event.endDate ?? competition.endDate);
 
@@ -52,7 +57,7 @@ const getTournamentStatus = (event: EspnEvent, competition: EspnCompetition, fet
 
 const getStatus = (competitor: EspnCompetitor, rounds: RoundResult[], tournamentStatus: Tournament['status']): PlayerStatus => {
   const score = competitor.score?.trim().toUpperCase();
-  if (score === 'WD') return 'withdrawn';
+  if (score === 'WD' || score === 'DQ' || score === 'DSQ') return 'withdrawn';
   if (score === 'CUT') return 'missed-cut';
   if (tournamentStatus === 'scheduled') return 'scheduled';
 
@@ -104,8 +109,7 @@ const normalizeRound = (round: EspnRoundScore): RoundResult => {
     totalStrokes: Number.isFinite(round.value) ? round.value : undefined,
     holes: (round.linescores ?? [])
       .map((hole) => normalizeHole(roundNumber, hole))
-      .filter((hole) => hole.hole > 0)
-      .sort((left, right) => left.hole - right.hole),
+      .filter((hole) => hole.hole > 0 && hole.hole <= 18),
   };
 };
 
@@ -114,7 +118,7 @@ const normalizeCompetitor = (competitor: EspnCompetitor, tournamentStatus: Tourn
   if (!name) return undefined;
 
   const rounds = (competitor.linescores ?? [])
-    .filter((round) => Number.isFinite(round.period))
+    .filter((round) => round.period !== undefined && round.period >= 1 && round.period <= 4)
     .map(normalizeRound);
   const espnId = competitor.athlete?.id ?? competitor.id;
   const latestRound = [...rounds].reverse().find(hasRoundSummary);
@@ -193,7 +197,27 @@ export const normalizeEspnScoreboard = (payload: EspnScoreboardResponse, fetched
     .map((competitor) => normalizeCompetitor(competitor, tournamentStatus))
     .filter((player): player is Player => Boolean(player));
 
-  if (players.length === 0) {
+  // ESPN order is a row number. Preserve the final playoff winner when totals tie.
+  const positions = new Map<number, number>();
+  const counts = new Map<string, number>();
+  for (const player of players) counts.set(player.id, (counts.get(player.id) ?? 0) + 1);
+  // A shared name must not silently route scores to the last player in the field.
+  for (const [index, player] of players.entries()) {
+    if ((counts.get(player.id) ?? 0) > 1) player.id += '-' + (player.sourceIds?.espn ?? index);
+  }
+  for (const player of [...players].sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity))) {
+    if (player.status === 'missed-cut' || player.status === 'withdrawn') {
+      player.position = undefined;
+      continue;
+    }
+    if (!player.position || player.scoreToPar === undefined) continue;
+    if (tournamentStatus === 'complete' && player.position === 1) continue;
+    const rank = positions.get(player.scoreToPar) ?? player.position;
+    positions.set(player.scoreToPar, rank);
+    player.position = rank;
+  }
+
+  if (players.length === 0 && tournamentStatus !== 'scheduled') {
     throw new Error('ESPN response did not include any leaderboard players.');
   }
 
@@ -202,7 +226,7 @@ export const normalizeEspnScoreboard = (payload: EspnScoreboardResponse, fetched
     name: event.name ?? event.shortName ?? 'ESPN PGA Leaderboard',
     course: 'ESPN PGA leaderboard',
     location: 'Live PGA Tour data',
-    currentRound: Math.max(1, ...players.flatMap((player) => player.rounds.map((round) => round.round))),
+    currentRound: competition.status?.period || Math.max(1, ...players.flatMap((player) => player.rounds.map((round) => round.round))),
     status: tournamentStatus,
     startsAt: event.date ?? competition.date ?? payload.day?.date ?? fetchedAt,
     updatedAt: fetchedAt,

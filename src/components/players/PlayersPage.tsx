@@ -1,3 +1,4 @@
+import { normalizePlayerName } from '../../utils/playerMatching';
 import { Clock3, Search, Star } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import type { Player, SlateExposure, TeamSummary, Tournament } from '../../data/types';
@@ -10,6 +11,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { PlayerScorecard } from './PlayerScorecard';
 
 interface PlayersPageProps {
+  initialPlayerId?: string;
   players: Player[];
   summaries: TeamSummary[];
   tournamentStatus: Tournament['status'];
@@ -53,10 +55,11 @@ const getTotalStrokes = (player: Player): string => {
 
 const formatPercent = (value?: number): string => (value === undefined ? '-' : `${value}%`);
 
-export function PlayersPage({ players, summaries, tournamentStatus, slateExposures }: PlayersPageProps) {
-  const [query, setQuery] = useState('');
+export function PlayersPage({ players, summaries, tournamentStatus, slateExposures, initialPlayerId }: PlayersPageProps) {
+  const [query, setQuery] = useState(players.find(player => player.id === initialPlayerId)?.name ?? '');
+  const [picked, setPicked] = useState(false);
   const [sortKey, setSortKey] = useState<PlayerSortKey>('position');
-  const [expandedPlayerId, setExpandedPlayerId] = useState<string>();
+  const [expandedPlayerId, setExpandedPlayerId] = useState<string | undefined>(initialPlayerId);
 
   const exposureByPlayerId = useMemo(
     () => new Map(getPlayerExposureRows(players, summaries, slateExposures).map((row) => [row.player.id, row])),
@@ -89,14 +92,15 @@ export function PlayersPage({ players, summaries, tournamentStatus, slateExposur
   const rows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return getPlayerLeaderboardRows(players, sortKey, tournamentStatus).filter((row) => {
+      if (picked && !trackedPlayerIds.has(row.player.id)) return false;
       if (!normalizedQuery) return true;
-      return `${row.player.name} ${row.player.country} ${row.player.status}`.toLowerCase().includes(normalizedQuery);
+      return normalizePlayerName([row.player.name, row.player.country, row.player.status].join(" ")).includes(normalizePlayerName(normalizedQuery));
     });
-  }, [players, query, sortKey, tournamentStatus]);
+  }, [players, query, sortKey, tournamentStatus, picked, trackedPlayerIds]);
 
   return (
     <>
-      <Card>
+      {teeTimeGroups.length > 0 && <details className="mb-4"><summary className="cursor-pointer font-semibold">Tee times and groups</summary><Card>
         <div className="flex items-center gap-2 border-b border-slate-200/70 p-5 dark:border-white/10">
           <Clock3 size={18} className="text-emerald-500" />
           <div>
@@ -134,13 +138,13 @@ export function PlayersPage({ players, summaries, tournamentStatus, slateExposur
             ))}
           </div>
         )}
-      </Card>
+      </Card></details>}
       <Card>
         <div className="flex flex-col gap-4 border-b border-slate-200/70 p-5 dark:border-white/10 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-2xl font-black tracking-tight">Players</h2>
+            <h2 className="text-2xl font-black tracking-tight">Players <button className="segment" aria-pressed={picked} onClick={()=>setPicked(!picked)}>My picks · {trackedPlayerIds.size}</button></h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Click any player to inspect round and hole scoring. Exposure comes from fantasy teams and imported Sheet 2 data.
+              Select a golfer for hole scores and DraftKings points.
             </p>
           </div>
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px] lg:w-[540px]">
@@ -150,11 +154,11 @@ export function PlayersPage({ players, summaries, tournamentStatus, slateExposur
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 className="w-full rounded-full border border-slate-200 bg-white/80 py-2.5 pl-9 pr-3 text-sm font-semibold shadow-sm dark:border-white/10 dark:bg-white/[0.04]"
-                placeholder="Search players"
+                type="search" aria-label="Search players" placeholder="Search players"
               />
             </label>
             <select
-              value={sortKey}
+              aria-label="Sort players" value={sortKey}
               onChange={(event) => setSortKey(event.target.value as PlayerSortKey)}
               className="rounded-full border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-semibold shadow-sm dark:border-white/10 dark:bg-slate-950"
             >
@@ -173,7 +177,7 @@ export function PlayersPage({ players, summaries, tournamentStatus, slateExposur
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1320px] border-separate border-spacing-0 text-left text-sm">
+            <table className="player-table w-full min-w-[1320px] border-separate border-spacing-0 text-left text-sm">
               <thead className="bg-slate-50/90 text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
                 <tr>
                   <th className="border-b border-slate-200/70 px-4 py-3 dark:border-white/10">Rank</th>
@@ -194,7 +198,7 @@ export function PlayersPage({ players, summaries, tournamentStatus, slateExposur
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, index) => {
+                {rows.map((row) => {
                   const exposure = exposureByPlayerId.get(row.player.id);
                   return (
                     <Fragment key={row.player.id}>
@@ -202,14 +206,14 @@ export function PlayersPage({ players, summaries, tournamentStatus, slateExposur
                         onClick={() => setExpandedPlayerId((current) => (current === row.player.id ? undefined : row.player.id))}
                         className="cursor-pointer hover:bg-emerald-50/70 dark:hover:bg-emerald-400/5"
                       >
-                        <td className="border-b border-slate-100 px-4 py-3 font-black text-slate-400 dark:border-white/10">#{row.player.position ?? index + 1}</td>
+                        <td className="border-b border-slate-100 px-4 py-3 font-black text-slate-400 dark:border-white/10">{row.player.position ?? '—'}</td>
                         <td className="border-b border-slate-100 px-4 py-3 dark:border-white/10">
                           <div className="flex items-center gap-3">
                             <span className="grid h-9 w-9 place-items-center rounded-2xl bg-sky-100 font-black text-sky-700 dark:bg-sky-400/10 dark:text-sky-200">
                               {initials(row.player.name)}
                             </span>
                             <span>
-                              <span className="block font-black">{row.player.name}</span>
+                              <button className="block text-left font-bold" aria-expanded={expandedPlayerId === row.player.id}>{row.player.name}</button>
                               <span className="text-xs text-slate-500 dark:text-slate-400">{row.player.country}</span>
                             </span>
                           </div>
@@ -239,7 +243,7 @@ export function PlayersPage({ players, summaries, tournamentStatus, slateExposur
                       {expandedPlayerId === row.player.id && (
                         <tr>
                           <td colSpan={15} className="border-b border-slate-100 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.025]">
-                            <PlayerScorecard player={row.player} />
+                            <PlayerScorecard player={row.player} tournamentStatus={tournamentStatus} />
                           </td>
                         </tr>
                       )}

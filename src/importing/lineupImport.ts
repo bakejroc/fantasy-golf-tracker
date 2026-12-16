@@ -1,7 +1,7 @@
 import type { FantasyTeam } from '../data/types';
 import { normalizePlayerName } from '../utils/playerMatching';
 
-export type ImportWarningCode = 'header-row' | 'empty-row' | 'missing-golfers' | 'extra-golfers' | 'missing-column';
+export type ImportWarningCode = 'header-row' | 'empty-row' | 'missing-golfers' | 'extra-golfers' | 'missing-column' | 'duplicate-golfer';
 
 export interface ImportWarning {
   code: ImportWarningCode;
@@ -45,7 +45,8 @@ export const parseLineupRows = (rawRows: RawWorkbookRow[]): ImportResult => {
   let validCount = 0;
   const rows = rawRows.map((rawRow, index): ImportPreviewRow => {
     const sourceRowNumber = index + 1;
-    const firstSix = rawRow.slice(0, LINEUP_SIZE).map(cellToName);
+    const firstSix = rawRow.slice(0, LINEUP_SIZE).map((cell) =>
+      cellToName(cell).replace(/\s+\(\d+\)$/, '').trim());
     const extraMeaningfulCells = rawRow.slice(LINEUP_SIZE).map(cellToName).filter(Boolean);
     const filledGolfers = firstSix.filter(Boolean);
     const warnings: ImportWarning[] = [];
@@ -74,7 +75,10 @@ export const parseLineupRows = (rawRows: RawWorkbookRow[]): ImportResult => {
       });
     }
 
-    const isValid = filledGolfers.length === LINEUP_SIZE && extraMeaningfulCells.length === 0;
+    if (new Set(filledGolfers.map(normalizePlayerName)).size !== filledGolfers.length) {
+      warnings.push({ code: 'duplicate-golfer', message: 'A golfer appears twice. Choose six distinct golfers.' });
+    }
+    const isValid = warnings.length === 0;
     const lineupName = isValid ? `Lineup ${validCount + 1}` : undefined;
     if (isValid) validCount += 1;
 

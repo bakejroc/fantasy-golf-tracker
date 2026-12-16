@@ -64,7 +64,11 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
   const initialRepository = useMemo(() => createTeamRepository(sharedRole), [sharedRole]);
   const [tournament, setTournament] = useState<Tournament>();
   const [selectedSource, setSelectedSource] = useState<SelectableDataSource>('espn');
+  const [focusPlayer, setFocusPlayer] = useState<string>();
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+  }, [activeTab]);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => getInitialTheme());
   const [teamRepository, setTeamRepository] = useState(initialRepository);
   const [storageStatus, setStorageStatus] = useState(initialRepository.status);
@@ -84,6 +88,7 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
   const [isTeamsLoading, setIsTeamsLoading] = useState(true);
   const [isCalendarLoading, setIsCalendarLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const [calendarAttempt, setCalendarAttempt] = useState(0);
   const [calendarError, setCalendarError] = useState<string>();
   const [lastSuccessfulLoadAt, setLastSuccessfulLoadAt] = useState<string>();
   const [slatesReady, setSlatesReady] = useState(false);
@@ -131,11 +136,12 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
   const isSelectedEventPending = storageStatus.isShared && Boolean(selectedCalendarEventId) && !canImportToSelectedSlate;
   const canEditSharedSlate = slatesReady && !isSaving && !isTeamsLoading && !isLoadingSlateTeams.current && (
     !storageStatus.isShared || (
-      sharedRole === 'editor' && !isSelectedEventPending && !sharedLoadFailed
+      sharedRole === 'editor' && selectedSource === 'espn' && canImportToSelectedSlate && !sharedLoadFailed
     )
   );
   const adminDisabledReason = isSaving ? 'Saving changes. Please wait.' : sharedLoadFailed
     ? 'Shared storage is unavailable. Reload before editing.'
+    : storageStatus.isShared && selectedSource !== 'espn' ? 'Switch to ESPN to edit shared lineups.'
     : isSelectedEventPending ? 'Wait for the selected tournament slate to load before changing lineups.'
     : storageStatus.isShared && sharedRole !== 'editor' ? 'Your account has read-only access.' : undefined;
 
@@ -164,7 +170,8 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
       if (requestId !== tournamentRequestId.current) return;
       const message = caughtError instanceof Error ? caughtError.message : 'Tournament data failed to load.';
       if (selectedSource === 'espn' && selectedCalendarEvent) {
-        setTournament(tournamentFromCalendarEvent(selectedCalendarEvent, new Date().toISOString()));
+        setTournament(current => current?.id === selectedCalendarEvent.sourceEventId
+          ? current : tournamentFromCalendarEvent(selectedCalendarEvent, new Date().toISOString()));
         setError(`Leaderboard unavailable for ${selectedCalendarEvent.name}. Slate uploads still work. ${message}`);
       } else {
         setError(message);
@@ -185,6 +192,21 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
   }, [selectedSource, selectedCalendarEvent?.sourceEventId]);
 
   useEffect(() => {
+    if (isLoading || selectedSource !== 'espn' || tournament?.status === 'complete') return;
+    const refreshVisible = () => {
+      if (!document.hidden && navigator.onLine) void refreshTournament();
+    };
+    const timer = window.setInterval(refreshVisible, tournament?.status === 'live' || error ? 60000 : 300000);
+    document.addEventListener('visibilitychange', refreshVisible);
+    window.addEventListener('online', refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshVisible);
+      window.removeEventListener('online', refreshVisible);
+    };
+  }, [selectedSource, selectedCalendarEvent, tournament, isLoading, error]);
+
+  useEffect(() => {
     if (selectedSource !== 'espn' || !source.fetchCalendar) {
       setCalendarEvents([]);
       setCalendarError(undefined);
@@ -201,6 +223,9 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
         if (!isActive) return;
         setCalendarEvents(events);
         setSelectedCalendarEventId((currentEventId) => {
+          // During a break keep the operator's selected slate, including next season's opener.
+          const saved = events.find(event => event.sourceEventId === currentEventId);
+          if (saved && !events.some(event => event.status === 'current')) return saved.sourceEventId;
           return getDefaultTournamentCalendarEventId(events, currentEventId);
         });
       })
@@ -216,7 +241,7 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     return () => {
       isActive = false;
     };
-  }, [selectedSource, source]);
+  }, [selectedSource, source, calendarAttempt]);
 
   useEffect(() => {
     let isActive = true;
@@ -383,8 +408,13 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     };
   }, [slatesReady, selectedCalendarEvent, selectedSource, storageStatus.isShared, teamRepository, sharedRole]);
 
+  // Don't score a saved slate against another tournament while switching.
+  const fieldMismatch = storageStatus.isShared && selectedSource === 'espn' && Boolean(
+    (selectedSlate?.sourceEventId && tournament && tournament.id !== selectedSlate.sourceEventId)
+    || (viewingEventId && viewingEventId !== selectedSlate?.sourceEventId),
+  );
   const summaries = useMemo<TeamSummary[]>(() => {
-    if (!tournament) return [];
+    if (!tournament || fieldMismatch) return [];
     const playersById = new Map(tournament.players.map((player) => [player.id, player]));
     return teams
       .map((team) => {
@@ -401,7 +431,7 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
         };
       })
       .sort((left, right) => right.totalPoints - left.totalPoints);
-  }, [selectedSource, teams, tournament]);
+  }, [selectedSource, teams, tournament, fieldMismatch]);
 
   const unmatchedRosterNames = useMemo(
     () => Array.from(new Set(summaries.flatMap((summary) => summary.unmatchedRosterIds).map(displayRosterName))),
@@ -546,8 +576,11 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
       denySharedWrite();
       return;
     }
+    const selected = teams.find(team => team.id === teamId);
+    if (!selected || selected.golferIds.length >= 6 ||
+        matchTeamRoster(selected, tournament?.players ?? []).some(match => match.player?.id === playerId)) return;
     const nextTeams = teams.map((team) =>
-        team.id === teamId && !team.golferIds.includes(playerId)
+        team.id === teamId
           ? { ...team, golferIds: [...team.golferIds, playerId], updatedAt: new Date().toISOString() }
           : team,
       );
@@ -623,6 +656,7 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
 
   const handleSlateChange = (slateId: string) => {
     if (slateId === selectedSlateId) return;
+    setFocusPlayer(undefined);
     const nextSlate = slateOptions.find((option) => option.id === slateId);
     if (nextSlate?.source === 'espn' && nextSlate.sourceEventId) {
       setSelectedSource('espn');
@@ -636,6 +670,7 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
   };
 
   const handleCalendarEventSelect = (eventId: string) => {
+    setFocusPlayer(undefined);
     if (sharedRole === 'viewer') {
       const match = slateOptions.find((option) => option.source === 'espn' && option.sourceEventId === eventId);
       if (match) handleSlateChange(match.id);
@@ -660,7 +695,7 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
     }, teams, undefined, snapshotId);
   };
 
-  const targetSlateLabel = getTournamentCalendarLabel(selectedCalendarEvent);
+  const targetSlateLabel = storageStatus.isShared ? getTournamentCalendarLabel(selectedCalendarEvent) : 'this browser’s local slate';
 
   const dataStatusPanel = (
     <DataStatusPanel
@@ -684,12 +719,34 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
   return (
     <AppShell
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={tab => { setFocusPlayer(undefined); setActiveTab(tab); }}
       sourceName={source.name}
       storageStatus={storageStatus}
       theme={theme}
       onToggleTheme={() => setTheme((currentTheme) => (currentTheme === 'dark' ? 'light' : 'dark'))}
     >
+      {selectedSource === 'espn' && selectableCalendarEvents.length > 0 && (
+        <div className="mb-4 flex min-w-0 items-center justify-between gap-2">
+          <label className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="hidden text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-300 sm:block">Tournament</span>
+            <select className="min-w-0 max-w-full flex-1 truncate rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold dark:border-white/10 dark:bg-slate-900 sm:max-w-md" aria-label="Tournament" value={viewingEventId ?? ''} onChange={event => handleCalendarEventSelect(event.target.value)}>
+              {!selectedCalendarEvent && <option value="" disabled>Choose tournament</option>}
+              {(['current','upcoming','past'] as const).map(status => {
+                const options = selectableCalendarEvents.filter(e => e.status === status);
+                if (status === 'past') options.reverse();
+                return options.length > 0 && <optgroup key={status} label={{current:'This week',upcoming:'Upcoming',past:'Past events'}[status]}>
+                  {options.map(e => <option key={e.sourceEventId} value={e.sourceEventId}>{getTournamentCalendarLabel(e)}</option>)}
+                </optgroup>;
+              })}
+            </select>
+          </label>
+          {activeTab !== 'dashboard' && <button className="segment" disabled={isLoading} onClick={() => void refreshTournament()}>{isLoading ? 'Updating…' : 'Refresh'}</button>}
+        </div>
+      )}
+      {activeTab !== 'dashboard' && (error || storageStatus.error) && <p role="alert" className="mb-4 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">{storageStatus.error || 'Scores may be out of date. Refresh to try again.'}</p>}
+      {calendarError && <p role="alert" className="mb-3 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
+        The tournament calendar is unavailable. <button className="font-bold underline" onClick={()=>setCalendarAttempt(n=>n+1)}>Retry calendar</button>
+      </p>}
       {backgroundWarning && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-amber-100 p-3 text-sm text-amber-950">
           {backgroundWarning}
@@ -698,6 +755,10 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
       )}
       {activeTab === 'dashboard' && (
         <DashboardPage
+          key={tournament?.id}
+          onRefresh={refreshTournament}
+          readOnly={sharedRole === 'viewer'}
+          onPlayerSelect={id => { setFocusPlayer(id); setActiveTab('players'); }}
           tournament={tournament}
           summaries={summaries}
           sourceName={source.name}
@@ -708,21 +769,22 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
           isTeamsLoading={isTeamsLoading}
           isLoading={isLoading}
           onResetTeams={handleResetTeams}
-          onTabChange={setActiveTab}
+          onTabChange={tab => { setFocusPlayer(undefined); setActiveTab(tab); }}
           onTeamSelect={handleDashboardTeamSelect}
         />
       )}
 
       {activeTab === 'teams' && (
         <TeamsPage
-          teams={teams}
-          players={tournament?.players ?? []}
+          readOnly={sharedRole === 'viewer'}
+          teams={fieldMismatch ? [] : teams}
+          players={fieldMismatch ? [] : tournament?.players ?? []}
           summaries={summaries}
           selectedSource={selectedSource}
           editingTeam={editingTeam}
           expandedTeamId={expandedTeamId}
           tournamentStatus={tournament?.status ?? 'live'}
-          isLoading={isLoading}
+          isLoading={isLoading && !tournament}
           dataStatusPanel={dataStatusPanel}
           calendarEvents={selectableCalendarEvents}
           selectedCalendarEventId={viewingEventId}
@@ -756,7 +818,9 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
 
       {activeTab === 'players' && (
         <PlayersPage
-          players={tournament?.players ?? []}
+          key={tournament?.id}
+          initialPlayerId={focusPlayer}
+          players={fieldMismatch ? [] : tournament?.players ?? []}
           summaries={summaries}
           tournamentStatus={tournament?.status ?? 'live'}
           slateExposures={slateExposures}
@@ -765,7 +829,8 @@ export default function App({ sharedRole }: { sharedRole?: SharedRole }) {
 
       {activeTab === 'exposure' && (
         <ExposurePage
-          players={tournament?.players ?? []}
+          readOnly={sharedRole === 'viewer'}
+          players={fieldMismatch ? [] : tournament?.players ?? []}
           summaries={summaries}
           slateExposures={slateExposures}
           outrightPositions={outrightPositions}

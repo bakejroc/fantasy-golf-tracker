@@ -35,7 +35,7 @@ describe('PGA calendar season rollover', () => {
 
     expect(await espnSource.fetchCalendar!()).toMatchObject([{ sourceEventId: opener.id, status: 'upcoming' }]);
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('dates=2027'));
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('dates=2027'), expect.objectContaining({signal: expect.anything()}));
   });
 
   it('keeps the working season if ESPN and the proxy cannot load the other year', async () => {

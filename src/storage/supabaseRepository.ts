@@ -286,7 +286,15 @@ const ensureActiveSlate = async (client: SupabaseClient): Promise<string> => {
     },
     { onConflict: 'id' },
   );
-  throwIfError(competitionError, 'Could not ensure competition');
+  // Concurrent first loads can collide on the unique slug outside the ID conflict target.
+  if (competitionError?.code === '23505') {
+    const { data, error } = await client.from('competitions').select('id')
+      .eq('id', ACTIVE_COMPETITION_ID).eq('slug', ACTIVE_COMPETITION_SLUG).maybeSingle();
+    throwIfError(error, 'Could not verify competition');
+    if (!data) throwIfError(competitionError, 'Unexpected competition conflict');
+  } else {
+    throwIfError(competitionError, 'Could not ensure competition');
+  }
 
   const { error: slateError } = await client.from('slates').upsert(
     {

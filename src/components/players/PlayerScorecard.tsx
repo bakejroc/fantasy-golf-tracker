@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import type { HoleResult, Player, RoundResult } from '../../data/types';
+import { scorePlayerDraftKings } from '../../scoring/draftKings';
+import type { HoleResult, Player, RoundResult, Tournament } from '../../data/types';
 import { formatScoreToPar } from '../../utils/formatting';
 import { EmptyState } from '../ui/EmptyState';
 
 interface PlayerScorecardProps {
   player: Player;
+  tournamentStatus?: Tournament['status'];
 }
 
 const scoreToSymbol = (hole: HoleResult): string => {
@@ -62,7 +64,9 @@ const getCompletedHoleNumbers = (player: Player, round: RoundResult): Set<number
 
 const hideUnplayedHole = (hole: HoleResult): HoleResult => ({ ...hole, strokes: undefined, isHoleInOne: false });
 
-export function PlayerScorecard({ player }: PlayerScorecardProps) {
+export function PlayerScorecard({ player, tournamentStatus }: PlayerScorecardProps) {
+  const dk = scorePlayerDraftKings(player, tournamentStatus);
+  const bonus = dk.bogeyFreeBonus + dk.streakBonus + dk.holeInOneBonus + dk.allRoundsUnder70Bonus;
   const roundsWithData = useMemo(() => player.rounds.filter((round) => round.holes.length > 0), [player.rounds]);
   const [selectedRoundNumber, setSelectedRoundNumber] = useState(roundsWithData.at(-1)?.round ?? player.rounds.at(-1)?.round ?? 1);
   const selectedRound = player.rounds.find((round) => round.round === selectedRoundNumber) ?? player.rounds[0];
@@ -105,13 +109,29 @@ export function PlayerScorecard({ player }: PlayerScorecardProps) {
         </label>
       </div>
 
+      <dl className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+        {[['Holes', dk.holePoints], [dk.placementPointsStatus === 'projected' ? 'Projected place' : 'Place', dk.placementPoints],
+          ['Bonuses',bonus], ['Total DK',dk.total]].map(([label,points]) =>
+          <div className="rounded-lg bg-white p-2 dark:bg-slate-800" key={label}>
+            <dt className="text-xs text-slate-500 dark:text-slate-300">{label}</dt>
+            <dd className="text-lg font-bold">{points}</dd>
+          </div>)}
+      </dl>
+      {bonus > 0 && <p className="mt-2 text-xs">Streaks +{dk.streakBonus} · Bogey free +{dk.bogeyFreeBonus} · Under 70 +{dk.allRoundsUnder70Bonus} · Aces +{dk.holeInOneBonus}</p>}
       {holes.length === 0 ? (
         <div className="mt-4">
           <EmptyState title="Hole scoring not available yet" message="This round has summary scoring, but the source has not provided hole-by-hole data." />
         </div>
       ) : (
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[820px] border-separate border-spacing-0 text-center text-sm">
+          <div className="grid grid-cols-6 gap-1 md:hidden">
+            {holes.map(hole => <div key={hole.hole} className="flex flex-col items-center gap-1 rounded bg-white py-2 dark:bg-slate-800">
+              <small className="text-slate-500 dark:text-slate-300">H{hole.hole}</small>
+              <ScoreMark hole={hole}/><small>{scoreToParLabel(hole)}</small>
+            </div>)}
+            <p className="col-span-6 mt-2 text-sm font-bold">{displayedTotalStrokes ?? '—'} strokes · {formatScoreToPar(selectedRound?.scoreToPar)} to par</p>
+          </div>
+          <table className="hidden md:table w-full min-w-[820px] border-separate border-spacing-0 text-center text-sm">
             <thead>
               <tr className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 <th className="border-b border-slate-200 px-2 py-2 text-left dark:border-white/10">Hole</th>

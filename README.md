@@ -2,6 +2,12 @@
 
 Fantasy golf tracker built with Vite, React, TypeScript, Tailwind, Vitest, Supabase-ready shared storage, LocalStorage fallback, ESPN data, and Netlify.
 
+## Following a tournament
+
+Choose the tournament at the top of any tab. During breaks the app remembers a saved selection, including a future opener. A current event takes priority at startup. ESPN refreshes every minute during play and every five minutes for scheduled events while the tab is visible. A failed refresh keeps the last successful scores for that event and shows a warning. A new event never inherits the previous leaderboard.
+
+Star a lineup on the dashboard to pin it on this device. Choose **My picks** to limit the leaderboard to matched golfers in the loaded teams. Open a golfer for the hole card and points breakdown. Rankings are estimates based on ESPN data, with shared placement for tied scores and a separate winner after a playoff. The under-70 bonus assumes four rounds. Missing hole data can leave estimates incomplete.
+
 ## What It Does
 
 - Create, edit, and delete fantasy teams.
@@ -114,7 +120,7 @@ For a disposable database with Supabase auth functions and roles, run `scripts/t
 
 ### Save behaviour
 
-Lineup-only imports preserve the existing Sheet 2. When either Sheet 2 collection contains data, both collections are replaced with the workbook contents in the same transaction as the teams. A snapshot restore replaces all three together, including empty collections. Snapshot creation precedes a confirmed replacement. The audit entry is a separate request after a successful write. If logging fails, verify the saved data before attempting another import.
+Lineup-only imports preserve the existing Sheet 2. Sheet 2 replacement is opt-in. When selected, both collections are replaced with the workbook contents in the same transaction as the teams. Check the preview before saving, especially when one collection is empty. Duplicate golfers within one lineup are rejected. Repeated combinations across lineups are flagged and retained. A snapshot restore replaces all three together, including empty collections. Snapshot creation precedes a confirmed replacement. The audit entry is a separate request after a successful write. If logging fails, verify the saved data before attempting another import.
 
 ## Dashboard Navigation
 
